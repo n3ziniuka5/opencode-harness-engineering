@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/n3ziniuka5/opencode-harness-engineering/compare/v1.6.0...v1.7.0) (2026-11-29)
+
+
+### Features
+
+* docs-cleanup command ([#37](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/37)) ([74f52cc](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/74f52ccae8cf5d4541dec5d6b9628eaf2999d0ae))
+
 ## [1.6.0](https://github.com/n3ziniuka5/opencode-harness-engineering/compare/v1.5.0...v1.6.0) (2026-11-27)
 
 
