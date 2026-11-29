@@ -13,4 +13,4 @@ See [validation](validation.md) for check and build commands and [current test s
 ## Failure Modes
 
 - If a configured default agent is unavailable, including a stale `default_agent: "plan"`, OpenCode can fall back to `build`. Remove the stale setting to use the bundled `draft` default.
-- `/docs-cleanup` does not submit a prompt if the switch to `build` fails.
+- The cleanup commands do not submit a prompt if child creation fails. They stop without edits if the child cannot delegate to `explore`.

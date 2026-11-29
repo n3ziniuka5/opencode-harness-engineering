@@ -6,7 +6,8 @@ import {
 } from "./agents/brainstorm.js";
 import { DRAFT_AGENT_CONFIG, DRAFT_AGENT_NAME } from "./agents/draft.js";
 import { EXPLORE_AGENT_CONFIG, EXPLORE_AGENT_NAME } from "./agents/explore.js";
-import { docsCleanupCommand } from "./commands/docs-cleanup.js";
+import { deslopDocsCommand } from "./commands/deslop-docs.js";
+import { deslopTestsCommand } from "./commands/deslop-tests.js";
 import { initHarnessEngineeringCommand } from "./commands/init-harness-engineering.js";
 
 const PLUGIN_ID = "n3ziniuka5.opencode-harness-engineering";
@@ -37,7 +38,8 @@ export default Plugin.define({
     });
     await ctx.command.transform((editor) => {
       editor.add(initHarnessEngineeringCommand(ctx.session));
-      editor.add(docsCleanupCommand(ctx.session));
+      editor.add(deslopDocsCommand(ctx.session));
+      editor.add(deslopTestsCommand(ctx.session));
     });
   },
 });
@@ -70,11 +72,25 @@ export {
   PLAN_AGENT_NAME,
 } from "./agents/draft.js";
 export {
-  DOCS_CLEANUP_COMMAND_CONFIG,
-  DOCS_CLEANUP_COMMAND_DESCRIPTION,
-  DOCS_CLEANUP_COMMAND_NAME,
-  DOCS_CLEANUP_COMMAND_TEMPLATE,
-} from "./commands/docs-cleanup.js";
+  DESLOP_DOCS_COMMAND_CONFIG,
+  DESLOP_DOCS_COMMAND_DESCRIPTION,
+  DESLOP_DOCS_COMMAND_NAME,
+  DESLOP_DOCS_COMMAND_TEMPLATE,
+  DESLOP_DOCS_COMMAND_CONFIG as DOCS_CLEANUP_COMMAND_CONFIG,
+  DESLOP_DOCS_COMMAND_DESCRIPTION as DOCS_CLEANUP_COMMAND_DESCRIPTION,
+  DESLOP_DOCS_COMMAND_NAME as DOCS_CLEANUP_COMMAND_NAME,
+  DESLOP_DOCS_COMMAND_TEMPLATE as DOCS_CLEANUP_COMMAND_TEMPLATE,
+} from "./commands/deslop-docs.js";
+export {
+  DESLOP_TESTS_COMMAND_CONFIG,
+  DESLOP_TESTS_COMMAND_DESCRIPTION,
+  DESLOP_TESTS_COMMAND_NAME,
+  DESLOP_TESTS_COMMAND_TEMPLATE,
+  DESLOP_TESTS_COMMAND_CONFIG as TESTS_CLEANUP_COMMAND_CONFIG,
+  DESLOP_TESTS_COMMAND_DESCRIPTION as TESTS_CLEANUP_COMMAND_DESCRIPTION,
+  DESLOP_TESTS_COMMAND_NAME as TESTS_CLEANUP_COMMAND_NAME,
+  DESLOP_TESTS_COMMAND_TEMPLATE as TESTS_CLEANUP_COMMAND_TEMPLATE,
+} from "./commands/deslop-tests.js";
 export {
   INIT_HARNESS_ENGINEERING_COMMAND_CONFIG,
   INIT_HARNESS_ENGINEERING_COMMAND_DESCRIPTION,
