@@ -16,11 +16,11 @@
 ## Behavior
 
 - Agent id is `ask`.
-- Uses `high` reasoning with its [fixed model](../../../README.md#what-it-adds).
+- Prefers `high` reasoning with its [bundled model](../../../README.md#what-it-adds).
 - Unsupported sampling parameters are absent because GPT-6 does not accept them at non-`none` reasoning effort.
-- Color is `accent`.
+- The bundled color is purple.
 - Mode is `primary` so users can select it directly without surfacing it as a subagent.
-- Registration assigns `config.agent.ask` directly so this bundled config replaces a preexisting same-named agent entry while the plugin is loaded.
+- OpenCode applies user-configured `agents.ask` fields after the bundled definition.
 - The agent answers directly, prefers repository/source-backed evidence over speculation, cites local files/line ranges or URLs when sources matter, and states limitations.
 - When the user asks for judgment or next steps, the agent labels recommendations as recommendations and keeps them evidence-based.
 - When asked to assess a plan, code, or proposal, `ask` retrieves evidence as needed and performs the correctness, sufficiency, and goal-achievement assessment itself.
@@ -35,10 +35,9 @@ Responses start with the answer, then concise supporting evidence. Caveats and n
 
 ## Permission Contract
 
-- `edit` is explicitly denied.
-- `question`, `skill`, `webfetch`, `websearch`, `glob`, `grep`, `read`, and `list` are explicitly allowed.
-- `task.explore` is explicitly allowed for discovery delegation.
-- No wildcard deny is configured, and non-edit tools that are not explicitly allowed are left unset so OpenCode can apply its default ask behavior.
+- `question`, `webfetch`, `websearch`, `glob`, `grep`, `read`, `shell`, `context7_*`, and all loaded skills are allowed. The prompt restricts shell use to read-only retrieval.
+- Delegation to `explore` is pre-approved. Other delegation targets, edits, and unspecified actions ask for approval.
+- Common package caches are pre-approved for [external-directory access](../../engineering/security.md#current-posture).
 
 ## Non-Obvious Constraints
 

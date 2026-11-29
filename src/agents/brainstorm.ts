@@ -1,4 +1,6 @@
+import { Model } from "@opencode/plugin";
 import { discoverySection } from "./discovery.js";
+import { type BundledAgentConfig, primaryPermissions } from "./permissions.js";
 
 export const BRAINSTORM_AGENT_NAME = "brainstorm";
 
@@ -39,23 +41,11 @@ Provide concise framing, grouped options, tradeoffs/risks, a recommended directi
 - Stop after a useful option set and convergence guidance.
 - Do not over-research once the key constraints are known.`;
 
-export const BRAINSTORM_AGENT_CONFIG = {
+export const BRAINSTORM_AGENT_CONFIG: BundledAgentConfig = {
   description: BRAINSTORM_AGENT_DESCRIPTION,
   mode: "primary",
-  model: "openai/gpt-6.2-sol",
-  variant: "high",
-  color: "success",
-  prompt: BRAINSTORM_AGENT_PROMPT,
-  permission: {
-    edit: "deny",
-    question: "allow",
-    task: { explore: "allow" },
-    skill: "allow",
-    webfetch: "allow",
-    websearch: "allow",
-    glob: "allow",
-    grep: "allow",
-    read: "allow",
-    list: "allow",
-  },
-} as const satisfies Record<string, unknown>;
+  model: Model.Ref.parse("openai/gpt-6.2-sol#high"),
+  color: "#22C55E",
+  system: BRAINSTORM_AGENT_PROMPT,
+  permissions: primaryPermissions(),
+};

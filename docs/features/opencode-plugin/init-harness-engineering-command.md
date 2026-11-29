@@ -6,7 +6,7 @@
 
 ## Source Of Truth
 
-- Command config: `src/commands/init-harness-engineering.ts`
+- Prompt and executor: `src/commands/init-harness-engineering.ts`
 - Registration: `src/index.ts`
 - Tests: `test/init-harness-engineering-command.test.ts`
 - Scaffold validation for this repository: `scripts/check-docs.ts`
@@ -14,9 +14,9 @@
 ## Behavior
 
 - Command id is `init-harness-engineering` and OpenCode surfaces it as `/init-harness-engineering`.
-- The command is registered through the plugin config hook with `??=`, preserving a user-defined command with the same id.
-- The command leaves `agent`, `model`, and `subtask` unset so it runs with the user's current/default implementation agent and normal file-edit permissions.
-- The command template includes `$ARGUMENTS` as user-provided focus, constraints, or requested emphasis.
+- A same-name JSON or Markdown command takes precedence.
+- The bundled command keeps the session agent and model and uses the agent's normal permissions.
+- It inserts arguments literally at `$ARGUMENTS` as user-provided focus, constraints, or requested emphasis, without shell or positional-argument expansion.
 - The command is prompt-only; plugin initialization performs no filesystem inspection or writes.
 - The prompt requires scanning high-signal repository context before writing docs.
 - The prompt requires verified facts, explicit `TODO:` markers for unknowns, concise scaffold docs, and a completion report.

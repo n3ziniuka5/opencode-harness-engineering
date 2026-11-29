@@ -1,4 +1,4 @@
-import type { Plugin, PluginModule } from "@opencode-ai/plugin";
+import { type Agent, Plugin } from "@opencode/plugin";
 import { ASK_AGENT_CONFIG, ASK_AGENT_NAME } from "./agents/ask.js";
 import {
   BRAINSTORM_AGENT_CONFIG,
@@ -6,118 +6,41 @@ import {
 } from "./agents/brainstorm.js";
 import { DRAFT_AGENT_CONFIG, DRAFT_AGENT_NAME } from "./agents/draft.js";
 import { EXPLORE_AGENT_CONFIG, EXPLORE_AGENT_NAME } from "./agents/explore.js";
-import {
-  DOCS_CLEANUP_COMMAND_CONFIG,
-  DOCS_CLEANUP_COMMAND_NAME,
-  prepareDocsCleanupCommand,
-} from "./commands/docs-cleanup.js";
-import {
-  INIT_HARNESS_ENGINEERING_COMMAND_CONFIG,
-  INIT_HARNESS_ENGINEERING_COMMAND_NAME,
-} from "./commands/init-harness-engineering.js";
+import { docsCleanupCommand } from "./commands/docs-cleanup.js";
+import { initHarnessEngineeringCommand } from "./commands/init-harness-engineering.js";
 
 const PLUGIN_ID = "n3ziniuka5.opencode-harness-engineering";
-const NATIVE_PLAN_AGENT_NAME = "plan";
-const NATIVE_BUILD_AGENT_NAME = "build";
-
-type MutableAgentConfig = Record<string, unknown>;
-type MutableAgentMap = Record<string, MutableAgentConfig | undefined>;
-type MutableCommandConfig = {
-  template: string;
-  description?: string;
-  agent?: string;
-  model?: string;
-  subtask?: boolean;
-};
-type MutableCommandMap = Record<string, MutableCommandConfig | undefined>;
-type MutableConfig = {
-  agent?: MutableAgentMap;
-  command?: MutableCommandMap;
-  default_agent?: string;
-  subagent_depth?: number;
+const BUILD_COLOR: Agent.Color = "#3B82F6";
+const bundledAgents = {
+  [ASK_AGENT_NAME]: ASK_AGENT_CONFIG,
+  [BRAINSTORM_AGENT_NAME]: BRAINSTORM_AGENT_CONFIG,
+  [DRAFT_AGENT_NAME]: DRAFT_AGENT_CONFIG,
+  [EXPLORE_AGENT_NAME]: EXPLORE_AGENT_CONFIG,
 };
 
-function agentMap(config: MutableConfig) {
-  if (!config.agent) {
-    config.agent = {};
-  }
-
-  return config.agent;
-}
-
-function disableNativePlanAgent(config: MutableConfig) {
-  agentMap(config)[NATIVE_PLAN_AGENT_NAME] = { disable: true };
-}
-
-function registerBuildAgentColor(config: MutableConfig) {
-  const agents = agentMap(config);
-  const buildAgent = (agents[NATIVE_BUILD_AGENT_NAME] ??= {});
-  buildAgent.color = "secondary";
-}
-
-function setDraftDefaultAgent(config: MutableConfig) {
-  config.default_agent = DRAFT_AGENT_NAME;
-}
-
-function setDefaultSubagentDepth(config: MutableConfig) {
-  config.subagent_depth ??= 3;
-}
-
-function registerDraftAgent(config: MutableConfig) {
-  agentMap(config)[DRAFT_AGENT_NAME] = DRAFT_AGENT_CONFIG;
-}
-
-function registerExploreAgent(config: MutableConfig) {
-  agentMap(config)[EXPLORE_AGENT_NAME] = EXPLORE_AGENT_CONFIG;
-}
-
-function registerAskAgent(config: MutableConfig) {
-  agentMap(config)[ASK_AGENT_NAME] = ASK_AGENT_CONFIG;
-}
-
-function registerBrainstormAgent(config: MutableConfig) {
-  agentMap(config)[BRAINSTORM_AGENT_NAME] = BRAINSTORM_AGENT_CONFIG;
-}
-
-function registerInitHarnessEngineeringCommand(config: MutableConfig) {
-  config.command ??= {};
-  config.command[INIT_HARNESS_ENGINEERING_COMMAND_NAME] ??=
-    INIT_HARNESS_ENGINEERING_COMMAND_CONFIG;
-}
-
-const server: Plugin = async () => {
-  let usesBundledDocsCleanup = false;
-
-  return {
-    async config(input) {
-      const mutableConfig = input as MutableConfig;
-      registerExploreAgent(mutableConfig);
-      registerAskAgent(mutableConfig);
-      registerBrainstormAgent(mutableConfig);
-      registerDraftAgent(mutableConfig);
-      registerBuildAgentColor(mutableConfig);
-      disableNativePlanAgent(mutableConfig);
-      setDraftDefaultAgent(mutableConfig);
-      setDefaultSubagentDepth(mutableConfig);
-      mutableConfig.command ??= {};
-      const cleanupCommand = (mutableConfig.command[
-        DOCS_CLEANUP_COMMAND_NAME
-      ] ??= DOCS_CLEANUP_COMMAND_CONFIG);
-      usesBundledDocsCleanup =
-        cleanupCommand.template === DOCS_CLEANUP_COMMAND_CONFIG.template;
-      registerInitHarnessEngineeringCommand(mutableConfig);
-    },
-    async "command.execute.before"(input, output) {
-      if (usesBundledDocsCleanup)
-        await prepareDocsCleanupCommand(input, output);
-    },
-  };
-};
-
-const plugin: PluginModule & { id: string } = {
+export default Plugin.define({
   id: PLUGIN_ID,
-  server,
-};
+  async setup(ctx) {
+    await ctx.agent.transform((editor) => {
+      editor.remove("plan");
+      editor.default(DRAFT_AGENT_NAME);
+      for (const [id, config] of Object.entries(bundledAgents)) {
+        // Let update start from clean defaults instead of inheriting native Explore.
+        editor.remove(id);
+        editor.update(id, (agent) => {
+          Object.assign(agent, structuredClone(config));
+        });
+      }
+      editor.update("build", (agent) => {
+        agent.color = BUILD_COLOR;
+      });
+    });
+    await ctx.command.transform((editor) => {
+      editor.add(initHarnessEngineeringCommand(ctx.session));
+      editor.add(docsCleanupCommand(ctx.session));
+    });
+  },
+});
 
 export {
   ASK_AGENT_CONFIG,
@@ -158,14 +81,4 @@ export {
   INIT_HARNESS_ENGINEERING_COMMAND_NAME,
   INIT_HARNESS_ENGINEERING_COMMAND_TEMPLATE,
 } from "./commands/init-harness-engineering.js";
-export {
-  PLUGIN_ID,
-  disableNativePlanAgent,
-  registerAskAgent,
-  registerBrainstormAgent,
-  registerDraftAgent,
-  registerExploreAgent,
-  registerInitHarnessEngineeringCommand,
-  server,
-};
-export default plugin;
+export { PLUGIN_ID };

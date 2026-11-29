@@ -1,4 +1,6 @@
+import { Model } from "@opencode/plugin";
 import { discoverySection } from "./discovery.js";
+import { type BundledAgentConfig, primaryPermissions } from "./permissions.js";
 
 export const DRAFT_AGENT_NAME = "draft";
 
@@ -79,32 +81,23 @@ The plan may include additional task-specific sections after the verification pl
 # Stop Rules
 When the intent is clear enough and the plan is specific enough for another implementer, save the plan file, then stop and report the path. If unclear intent or too many unresolved decisions would make the plan speculative, use the question tool instead of writing the plan.`;
 
-export const DRAFT_AGENT_CONFIG = {
+export const DRAFT_AGENT_CONFIG: BundledAgentConfig = {
   description: DRAFT_AGENT_DESCRIPTION,
   mode: "all",
-  model: "openai/gpt-6.2-sol",
-  variant: "high",
-  color: "primary",
-  prompt: DRAFT_AGENT_PROMPT,
-  permission: {
-    edit: {
-      "*": "deny",
-      "docs/exec-plans/active/????-??-??-*.md": "allow",
+  model: Model.Ref.parse("openai/gpt-6.2-sol#high"),
+  color: "#F97316",
+  system: DRAFT_AGENT_PROMPT,
+  permissions: [
+    ...primaryPermissions(),
+    {
+      action: "edit",
+      resource: "docs/exec-plans/active/????-??-??-*.md",
+      effect: "allow",
     },
-    question: "allow",
-    todowrite: "allow",
-    task: {
-      explore: "allow",
-    },
-    skill: "allow",
-    webfetch: "allow",
-    websearch: "allow",
-    glob: "allow",
-    grep: "allow",
-    read: "allow",
-    list: "allow",
-  },
-} as const satisfies Record<string, unknown>;
+    // OpenCode's wildcards match across '/', including in the filename slot.
+    { action: "edit", resource: "docs/exec-plans/active/*/*", effect: "ask" },
+  ],
+};
 
 /** @deprecated Use DRAFT_AGENT_NAME. */
 export const PLAN_AGENT_NAME = DRAFT_AGENT_NAME;

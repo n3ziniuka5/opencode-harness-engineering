@@ -1,4 +1,6 @@
+import { Model } from "@opencode/plugin";
 import { discoverySection } from "./discovery.js";
+import { type BundledAgentConfig, primaryPermissions } from "./permissions.js";
 
 export const ASK_AGENT_NAME = "ask";
 
@@ -39,23 +41,11 @@ Start with the answer, then include concise supporting evidence. Include caveats
 - Stop when the question is answered with enough evidence.
 - Do not keep searching for nicer wording or unrelated context.`;
 
-export const ASK_AGENT_CONFIG = {
+export const ASK_AGENT_CONFIG: BundledAgentConfig = {
   description: ASK_AGENT_DESCRIPTION,
   mode: "primary",
-  model: "openai/gpt-6.2-sol",
-  variant: "high",
-  color: "accent",
-  prompt: ASK_AGENT_PROMPT,
-  permission: {
-    edit: "deny",
-    question: "allow",
-    task: { explore: "allow" },
-    skill: "allow",
-    webfetch: "allow",
-    websearch: "allow",
-    glob: "allow",
-    grep: "allow",
-    read: "allow",
-    list: "allow",
-  },
-} as const satisfies Record<string, unknown>;
+  model: Model.Ref.parse("openai/gpt-6.2-sol#high"),
+  color: "#A78BFA",
+  system: ASK_AGENT_PROMPT,
+  permissions: primaryPermissions(),
+};

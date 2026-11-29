@@ -1,3 +1,9 @@
+import {
+  type CommandDefinition,
+  type CommandSession,
+  submitCommandPrompt,
+} from "./session.js";
+
 export const INIT_HARNESS_ENGINEERING_COMMAND_NAME = "init-harness-engineering";
 
 export const INIT_HARNESS_ENGINEERING_COMMAND_DESCRIPTION =
@@ -241,3 +247,19 @@ export const INIT_HARNESS_ENGINEERING_COMMAND_CONFIG = {
   description: INIT_HARNESS_ENGINEERING_COMMAND_DESCRIPTION,
   template: INIT_HARNESS_ENGINEERING_COMMAND_TEMPLATE,
 } as const;
+
+export function initHarnessEngineeringCommand(
+  session: Pick<CommandSession, "prompt">,
+): CommandDefinition {
+  return {
+    name: INIT_HARNESS_ENGINEERING_COMMAND_NAME,
+    description: INIT_HARNESS_ENGINEERING_COMMAND_DESCRIPTION,
+    async execute(invocation) {
+      const text = INIT_HARNESS_ENGINEERING_COMMAND_TEMPLATE.replace(
+        "$ARGUMENTS",
+        () => invocation.prompt.text,
+      );
+      await submitCommandPrompt(session, invocation, text);
+    },
+  };
+}

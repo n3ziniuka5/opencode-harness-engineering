@@ -4,14 +4,14 @@ This OpenCode server plugin adds agents for exploring, answering questions, brai
 
 ## What It Adds
 
-| Agent | Use it for | Fixed model |
+| Agent | Use it for | Preferred model |
 | ----- | ---------- | ----------- |
 | `explore` | Read-only search across code, docs, and the web, with precise citations. | `openai/gpt-6-luna` |
 | `ask` | Concise, evidence-backed answers and reviews. | `openai/gpt-6.2-sol` |
 | `brainstorm` | Weighing practical options and tradeoffs before implementation. | `openai/gpt-6.2-sol` |
 | `draft` | Writing implementation plans for human review in `docs/exec-plans/active/`. | `openai/gpt-6.2-sol` |
 
-All four agents use the `high` reasoning variant.
+All four agents prefer the `high` reasoning variant. An explicitly selected session model takes precedence.
 
 ## Harness-Engineering Posture
 
@@ -25,7 +25,21 @@ The plugin nudges repositories toward the practices described in OpenAI's [Harne
 
 ## Install From npm
 
-To install the latest stable 1.x release, add the plugin to `~/.config/opencode/opencode.json`:
+For OpenCode `>=2.4.2 <3`, use the plugin's `2.x` line. Add the plugin under `plugins` in `~/.config/opencode/opencode.json` and set `experimental.subagent_depth` to `3` to enable nested delegation. Keep your existing value if it is higher than `3`.
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["@n3ziniuka5/opencode-harness-engineering@2.x"],
+  "experimental": {
+    "subagent_depth": 3
+  }
+}
+```
+
+When upgrading, remove the old entry for this package from `plugin` and add the new one to `plugins`. Keep the rest of your configuration.
+
+For OpenCode v1, use the previous plugin major under the singular `plugin` key:
 
 ```json
 {
@@ -34,37 +48,35 @@ To install the latest stable 1.x release, add the plugin to `~/.config/opencode/
 }
 ```
 
-Use the singular `plugin` key. If the array already exists, append the entry and keep the rest of your configuration unchanged.
-
-Quit and restart OpenCode after adding or upgrading the plugin. OpenCode loads plugin configuration at startup, so a running session keeps using the previously loaded plugin set.
+On OpenCode v1, restart OpenCode after updating `plugin`.
 
 ## Using the Plugin
 
 ### Choose an agent
 
-New sessions start with `draft`, which replaces OpenCode's native `plan` agent. You can switch to `ask` or `brainstorm` as you would with any primary agent.
+The plugin removes native `plan` and nominates `draft` as the default. Your `default_agent` takes precedence. Remove a stale `default_agent: "plan"` to use `draft`; OpenCode can fall back to `build` when the configured agent is unavailable. You can switch to `ask` or `brainstorm` as you would with any primary agent.
 
 Primary agents can delegate search and retrieval to `explore`. The primary agent evaluates the evidence, makes recommendations, and writes the final response.
 
 ### Set up repository documentation
 
-Run `/init-harness-engineering` in the target repository to have the active implementation agent create or update a documentation scaffold. The command uses the active agent's model.
+Run `/init-harness-engineering` in the target repository to have the session agent create or update a documentation scaffold. The command keeps the session model and treats optional focus text literally.
 
 Keep the documentation under the repository's `docs/` directory. You can customize its structure and style as long as agents have a way to find the context they need, such as through `index.md` files.
 
 ### Compact existing documentation
 
-Run `/docs-cleanup` inside a Git worktree to tighten authored docs across text formats. Choose `uncommitted` for local changes, `branch` for changes against the branch's base tip, or `full` for the whole worktree. With no argument, the command chooses a scope from the worktree state. It uses `build` with read-only discovery from `explore` and leaves edits unstaged. See the [command reference](docs/features/opencode-plugin/docs-cleanup-command.md) for scope and permissions.
+Run `/docs-cleanup` inside a Git worktree to tighten authored docs across text formats. Choose `uncommitted` for local changes, `branch` for changes against the branch's base tip, or `full` for the whole worktree. With no argument, the command chooses a scope from the worktree state. It switches the session to `build` until you switch again, keeps the selected model, and leaves edits unstaged. See the [command reference](docs/features/opencode-plugin/docs-cleanup-command.md) for scope and permissions.
+
+Same-name entries in `commands` or local command Markdown override the bundled slash commands.
 
 ### Configure subagent depth
 
-On OpenCode `1.18.2` and later, the plugin defaults `subagent_depth` to `3` when it is unset. Set `subagent_depth` in your OpenCode config to choose a different limit, or set it to `0` to disable subagent launches. Agent permissions still apply: `explore` cannot launch nested tasks.
+If `experimental.subagent_depth` is omitted, OpenCode v2 defaults to `1`, so subagents cannot launch other subagents. Set it to `0` to disable subagent launches entirely. Agent permissions still apply independently.
 
-Earlier versions can load the plugin but do not support the depth setting. Adding it to their config may fail validation.
+## Model and Prompt Defaults
 
-## Fixed Model and Prompt Choices
-
-All bundled agents use the OpenAI provider. The plugin exposes no options to change provider, model, variant, sampling, or bundled prompts. Users who need different behavior should fork and change the plugin or choose not to load it.
+All bundled agents prefer OpenAI models. Use OpenCode's `agents` config to override bundled fields, including model, system prompt, color, or permission rules. The plugin doesn't rewrite your configuration.
 
 Agent configs omit sampling parameters that GPT-6 does not support at non-`none` effort.
 
@@ -78,7 +90,7 @@ Requirements:
 
 - Node.js `>=22`
 - pnpm `10.33.2`
-- OpenCode `>=1.14.0`
+- OpenCode `>=2.4.2 <3`
 
 Core contributor commands:
 
@@ -87,6 +99,8 @@ pnpm install --frozen-lockfile
 pnpm run check
 pnpm run build
 ```
+
+Build before starting OpenCode from the checkout. The checked-in `opencode.json` uses `"plugins": ["./"]` to load the built package directory.
 
 Targeted checks while iterating:
 

@@ -13,9 +13,9 @@
 - The package exports an OpenCode server plugin with id `n3ziniuka5.opencode-harness-engineering`.
 - The npm package exposes `.` and `./server` to the built plugin entrypoint.
 - The plugin configures `explore` as a read-only discovery subagent, `ask` as an evidence-backed answer agent, `brainstorm` as an option-generation agent, and `draft` as the human-reviewed planning agent, including explicit GPT-6 model and `high` variant values while omitting unsupported sampling parameters.
-- The plugin disables native `plan` and always sets `default_agent: "draft"` so OpenCode's native plan-mode reminders do not conflict with the bundled planning workflow.
-- The plugin replaces same-named bundled agent entries and preserves user-defined slash commands.
-- Plugin initialization does not perform network, shell, filesystem, or environment reads.
+- The plugin disables native `plan` to avoid its plan-mode reminders and nominates `draft` as the default. An explicit user `default_agent` takes precedence.
+- The plugin replaces native definitions for its bundled agents. OpenCode applies user agent and slash command overrides afterward.
+- Plugin setup does not access the network or filesystem, run shell commands, or read the environment. Bundled permissions use the user's home directory to scope package-cache access.
 - Plugin options are treated as untrusted input if future options are added.
 
 ## Documentation Scaffold Rules

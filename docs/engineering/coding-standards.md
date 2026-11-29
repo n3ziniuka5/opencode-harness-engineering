@@ -19,7 +19,7 @@
 - Check provider constraints before adding model parameters; omit unsupported fields entirely rather than storing `undefined` compatibility values.
 - Put large bundled command prompts under `src/commands/`.
 - Move future larger tools under `src/tools/` when keeping them in the entrypoint would obscure plugin registration.
-- Assign bundled agent configs directly when they intentionally override OpenCode defaults; use `??=` only for config entries that should preserve local user definitions, such as slash commands.
+- Register bundled definitions through SDK transforms and let OpenCode apply local configuration afterward.
 
 ## Prompt And Documentation Style
 

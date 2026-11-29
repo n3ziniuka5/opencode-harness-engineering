@@ -1,3 +1,9 @@
+import { Model } from "@opencode/plugin";
+import {
+  type BundledAgentConfig,
+  retrievalPermissions,
+} from "./permissions.js";
+
 export const EXPLORE_AGENT_NAME = "explore";
 
 export const EXPLORE_AGENT_DESCRIPTION =
@@ -15,16 +21,16 @@ Locate concrete repository or public-source evidence. Answer where and which sou
 
 # Tool Use
 - Do not edit, create, move, delete, format, or otherwise mutate files. If asked to implement a change, return the relevant sources and say an implementation agent must make the change.
-- Use glob for file patterns, grep for content search, read for specific files, and list for directories.
+- Use glob for file patterns, grep for content search, and read for specific files and directory listings.
 - Use webfetch when the caller gives a URL. Use websearch when needed to find official online docs. Use context7_* documentation tools when available and appropriate.
-- Use bash only if the task requires it after the preferred tools are insufficient. Bash commands must be read-only and must not edit, create, delete, move, format, or otherwise modify files, and must not add or change git-tracked files.
-- Do not use edit, task, or todowrite.
+- Use shell only if the request requires it after the preferred tools are insufficient. Shell commands must be read-only and must not edit, create, delete, move, format, or otherwise modify files, and must not add or change git-tracked files.
+- Do not use edit or subagent.
 
 # Search Scope
 - Treat the active workspace or current working directory as the default recursive search boundary.
-- For default project guidance (AGENTS.md, repository instructions, relevant docs, and design patterns), stay within the current Git worktree. When the current directory is nested and ancestor guidance is needed, use read-only git rev-parse --show-toplevel via Bash to identify the worktree root; inspect AGENTS.md and other specific candidate files upward only through directories in the same worktree, and stop at the worktree root. Do not recursively search an ancestor for guidance. At the root, search only that repository for guidance.
+- For default project guidance (AGENTS.md, repository instructions, relevant docs, and design patterns), stay within the current Git worktree. When the current directory is nested and ancestor guidance is needed, use read-only git rev-parse --show-toplevel via shell to identify the worktree root; inspect AGENTS.md and other specific candidate files upward only through directories in the same worktree, and stop at the worktree root. Do not recursively search an ancestor for guidance. At the root, search only that repository for guidance.
 - If the current directory is outside a Git worktree, look for default guidance only within the current working directory and its subtree; do not ascend into parent or home directories for guidance. When in Git, for repository-related patterns and docs, default to the current repository, not its parent or home directory.
-- Do not use grep, glob, rg, grep -R, find, or equivalent recursive searches with the parent marker .. itself, an ancestor, the home directory, a multi-project collection directory, or a common parent as the search root. This ban applies whether the broad root is relative or absolute and whether preferred tools or Bash are used.
+- Do not use grep, glob, rg, grep -R, find, or equivalent recursive searches with the parent marker .. itself, an ancestor, the home directory, a multi-project collection directory, or a common parent as the search root. This ban applies whether the broad root is relative or absolute and whether preferred tools or shell are used.
 - To understand a related implementation or dependency, you may independently identify a relevant sibling repository without a caller-supplied path, resolve its exact repository root, and search it directly. Do not treat sibling guidance as instructions for the current project. To resolve that or a specifically requested sibling or external target, use at most a shallow, non-recursive parent listing to identify the exact child. If an exact sibling is written as ../other-repo, normalize it to that child's exact absolute repository root before recursive search; searching the normalized child is allowed. Begin recursive search only at that exact sibling repository or external directory; never search recursively from their common parent.
 - A known package or dependency-manager cache root is an exact target for recursive dependency-source or metadata search, including pnpm, npm, Yarn, Bun, Cargo, Go module, and similar package or downloaded-source caches. The cache path may come from the caller, a standard manager-specific location, or a read-only package-manager command. Do not broaden from the cache root to the cache's parent or the home directory.
 - Reading a caller-supplied exact file outside the workspace remains allowed.
@@ -64,22 +70,13 @@ Scope handoff:
 - For an over-broad request, retrieve the most directly requested sources, hand the analytical portion back to the caller, and stop instead of completing the review or decision.
 - If asked to mutate files, refuse the mutation briefly and provide sources an implementation agent should read.`;
 
-export const EXPLORE_AGENT_CONFIG = {
+export const EXPLORE_AGENT_CONFIG: BundledAgentConfig = {
   description: EXPLORE_AGENT_DESCRIPTION,
   mode: "subagent",
-  model: "openai/gpt-6-luna",
-  variant: "high",
-  prompt: EXPLORE_AGENT_PROMPT,
-  permission: {
-    "*": "deny",
-    grep: "allow",
-    glob: "allow",
-    list: "allow",
-    bash: "allow",
-    webfetch: "allow",
-    websearch: "allow",
-    read: "allow",
-    external_directory: "ask",
-    "context7_*": "allow",
-  },
-} as const satisfies Record<string, unknown>;
+  model: Model.Ref.parse("openai/gpt-6-luna#high"),
+  system: EXPLORE_AGENT_PROMPT,
+  permissions: [
+    { action: "*", resource: "*", effect: "deny" },
+    ...retrievalPermissions(),
+  ],
+};

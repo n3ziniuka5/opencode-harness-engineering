@@ -2,6 +2,8 @@
 
 Use `/docs-cleanup [uncommitted|branch|full]` inside a Git worktree to compact authored documentation in place. The command handles extensionless docs and other prose formats as well as Markdown. It preserves structure, useful rationale, and operational details. Review the resulting worktree diff before staging it.
 
+Unsupported arguments return `Usage: /docs-cleanup [uncommitted|branch|full]` without shell expansion, a prompt submission, or a session change.
+
 ## Scope
 
 | Mode | Compared against | Editable prose |
@@ -22,10 +24,8 @@ The command reports the resolved ref and where it came from. It compares directl
 
 ## Permissions and review
 
-The bundled command uses native `build`, so it works from a `draft` session without granting `draft` more permissions. It requires read-only `explore` delegation and stops if that is unavailable. Existing tool permissions apply, including approval for exact metadata paths outside a linked worktree. A user-defined `docs-cleanup` command takes precedence.
+The bundled command keeps the selected model and switches the session to `build` until you switch again. Cleanup requires read-only `explore` delegation and stops if it is unavailable. Existing tool permissions apply, including approval for exact metadata paths outside a linked worktree. A same-name JSON or Markdown command takes precedence and bypasses bundled mode validation.
 
 `explore` retrieves worktree facts and applicable guidance. `build` selects the scope, checks canonical sources and local guidance, edits, and reports edited paths, skips, and validation. Generated, vendored, legal, binary, secret-bearing, or machine-owned files are excluded. Scope and editing rules are prompt instructions, so review the cleanup delta; they are not a filesystem sandbox.
-
-Use trusted interactive input. OpenCode can expand slash-command syntax before the plugin validates the mode; see [security notes](../../engineering/security.md#slash-command-input).
 
 Source of truth: [`src/commands/docs-cleanup.ts`](../../../src/commands/docs-cleanup.ts) and [`src/index.ts`](../../../src/index.ts).

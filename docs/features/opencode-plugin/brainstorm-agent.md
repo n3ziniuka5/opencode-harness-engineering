@@ -16,11 +16,11 @@
 ## Behavior
 
 - Agent id is `brainstorm`.
-- Uses `high` reasoning with its [fixed model](../../../README.md#what-it-adds).
+- Prefers `high` reasoning with its [bundled model](../../../README.md#what-it-adds).
 - Unsupported sampling parameters are absent because GPT-6 does not accept them at non-`none` reasoning effort.
-- Color is `success`.
+- The bundled color is green.
 - Mode is `primary` so users can select it directly without surfacing it as a subagent.
-- Registration assigns `config.agent.brainstorm` directly so this bundled config replaces a preexisting same-named agent entry while the plugin is loaded.
+- OpenCode applies user-configured `agents.brainstorm` fields after the bundled definition.
 - The agent expands the option space, groups useful directions, names tradeoffs and risks, and recommends a starting point when enough context exists.
 - The [shared discovery prompt](../../../src/agents/discovery.ts) delegates retrieval of facts, examples, and constraints to `explore`. `brainstorm` owns the options, tradeoffs, and recommendations. Discovery includes relevant engineering rules and tests when options involve code, planning, or verification.
 - The agent must ask a focused question when the objective or constraints would materially change the option set.
@@ -33,10 +33,7 @@ Responses provide concise framing, grouped options, tradeoffs and risks, a recom
 
 ## Permission Contract
 
-- `edit` is explicitly denied.
-- `question`, `skill`, `webfetch`, `websearch`, `glob`, `grep`, `read`, and `list` are explicitly allowed.
-- `task.explore` is explicitly allowed for discovery delegation.
-- No wildcard deny is configured, and non-edit tools that are not explicitly allowed are left unset so OpenCode can apply its default ask behavior.
+Uses the same [bundled permissions as `ask`](ask-agent.md#permission-contract).
 
 ## Non-Obvious Constraints
 
