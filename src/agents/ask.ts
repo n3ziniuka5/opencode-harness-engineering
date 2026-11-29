@@ -18,6 +18,7 @@ Answer the user's question accurately and directly. Prefer repository/source-bac
 ${discoverySection({
   outputNoun: "answer",
   outputAction: "answering a question",
+  readOnlyShell: true,
 })}
 
 # Success Criteria

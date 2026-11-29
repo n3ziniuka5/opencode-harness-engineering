@@ -18,6 +18,7 @@ Generate several useful directions, then help the user converge by naming tradeo
 ${discoverySection({
   outputNoun: "option set",
   outputAction: "developing an option set",
+  readOnlyShell: true,
 })}
 
 # Success Criteria

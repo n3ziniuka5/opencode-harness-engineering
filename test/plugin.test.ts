@@ -39,7 +39,7 @@ describe("harness agents plugin", () => {
     assert.equal(PLAN_AGENT_DESCRIPTION, DRAFT_AGENT_DESCRIPTION);
   });
 
-  it("nominates draft, removes plan, and changes only the build color", async () => {
+  it("nominates draft, removes plan, and adds build discovery guidance and color", async () => {
     const { agents: apply } = await setupPlugin();
     const build = defaultAgent("build");
     build.system = "custom build system";
@@ -53,11 +53,36 @@ describe("harness agents plugin", () => {
     const { agents, nominated } = apply(build, defaultAgent("plan"), unrelated);
     assert.equal(nominated, "draft");
     assert.equal(agents.has("plan"), false);
-    assert.deepEqual(agents.get("build"), {
+    const transformedBuild = agents.get("build");
+    assert.ok(transformedBuild);
+    const { instructions, ...buildSettings } = transformedBuild;
+    assert.ok(typeof instructions === "string" && instructions.trim());
+    assert.deepEqual(buildSettings, {
       ...originalBuild,
       color: "#3B82F6",
     });
     assert.deepEqual(agents.get("unrelated"), originalUnrelated);
+  });
+
+  it("appends build discovery after existing active instructions", async () => {
+    const { agents: apply } = await setupPlugin();
+    const active = "Existing build instructions";
+    const unselected = "Follow these instructions after switching away.\n";
+    const appendedDiscovery = /^Existing build instructions\n\n\s*\S/;
+
+    const textBuild = defaultAgent("build");
+    textBuild.instructions = active;
+    const textInstructions = apply(textBuild).agents.get("build")?.instructions;
+    assert.ok(typeof textInstructions === "string");
+    assert.match(textInstructions, appendedDiscovery);
+
+    const pairedBuild = defaultAgent("build");
+    pairedBuild.instructions = { selected: active, unselected };
+    const pairedInstructions =
+      apply(pairedBuild).agents.get("build")?.instructions;
+    assert.ok(pairedInstructions && typeof pairedInstructions === "object");
+    assert.match(pairedInstructions.selected, appendedDiscovery);
+    assert.equal(pairedInstructions.unselected, unselected);
   });
 
   it("starts explore from clean defaults and replays without sharing mutable state", async () => {

@@ -18,6 +18,7 @@ Create a Markdown planning document tailored to the requested task and save it u
 ${discoverySection({
   outputNoun: "generated plan",
   outputAction: "writing a plan",
+  readOnlyShell: true,
 })}
 
 # Success Criteria
