@@ -24,6 +24,7 @@
 ## Scaffold Contract
 
 - Required top-level docs are `AGENTS.md`, `ARCHITECTURE.md`, `README.md`, and `docs/index.md`.
+- Add this task-start rule to the top-level `AGENTS.md`: before planning or doing any repository task, including code-only work, start at `docs/index.md` and use the relevant indexes to find and apply repository guidance. Consolidate equivalent rules on reruns.
 - Top-level `AGENTS.md` should include a minimal documentation preflight rule: before changing documentation, read `docs/index.md`. For each target doc, read the whole file when it is short; otherwise inspect its purpose, headings/table of contents, the section being changed, and enough surrounding context to edit safely. Also follow any relevant parent/sibling `index.md`, lifecycle, generated-doc, or local instruction guidance.
 - On creation and updates, the prompt requires the top-level `AGENTS.md` to tell agents to keep it short, put durable details in `docs/`, and prefer mechanical checks for important rules. Reruns preserve or consolidate equivalent guidance. No new tooling is required to adopt the scaffold.
 - Top-level `AGENTS.md` gets two additional rules even when the repository has no skills or guides: keep repository-owned skills thin at `.agents/skills/<name>/SKILL.md` with direct links to canonical guides or runbooks for shared procedures; keep durable docs usable without a coding agent and put agent-specific instructions in skills.
@@ -44,4 +45,4 @@
 - Agents must ask before adding non-Markdown placeholders, deleting useful content that cannot be migrated confidently, or making unsupported product or security claims.
 - Durable knowledge from tool-specific instruction files should move into the docs knowledge base instead of being duplicated across instruction files.
 - User-global skills and loader configuration are out of scope. If a legacy skill cannot move without breaking discovery or references, the prompt calls for leaving it in place and reporting the blocker.
-- Upgrading the plugin does not rewrite existing scaffolds. Restart OpenCode and rerun the bundled command to update a scaffold.
+- Upgrading the plugin does not rewrite existing scaffolds. Rerun `/init-harness-engineering` to update a scaffold, or add the task-start rule to `AGENTS.md` manually.

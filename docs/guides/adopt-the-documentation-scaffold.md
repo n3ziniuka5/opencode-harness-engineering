@@ -22,7 +22,9 @@ Create or update `README.md` for project setup and usage, `ARCHITECTURE.md` for 
 
 Reuse the canonical page when one exists. For example, replace release recovery steps duplicated in a skill with a direct link to the runbook. If the skill is the only source for a shared procedure, move the verified prerequisites, steps, and success checks to the appropriate guide or runbook.
 
-Add both rules to the target's top-level `AGENTS.md`:
+Add or consolidate the [task-start docs discovery rule](../features/opencode-plugin/init-harness-engineering-command.md#scaffold-contract) in the target's top-level `AGENTS.md` so agents follow relevant guidance from `docs/index.md` before planning or doing any repository work, including code-only changes.
+
+Include these rules in the same file:
 
 - Keep repository-owned skills thin in `.agents/skills/<name>/SKILL.md`: keep the trigger and agent-specific instructions in the skill, and link directly to the shared procedure.
 - Keep durable docs usable without a coding agent. Put agent-specific instructions in skills.
