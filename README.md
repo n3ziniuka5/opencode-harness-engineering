@@ -56,7 +56,7 @@ On OpenCode v1, restart OpenCode after updating `plugin`.
 
 The plugin removes native `plan` and nominates `draft` as the default. Your `default_agent` takes precedence. Remove a stale `default_agent: "plan"` to use `draft`; OpenCode can fall back to `build` when the configured agent is unavailable. You can switch to `ask` or `brainstorm` as you would with any primary agent.
 
-Primary agents can delegate search and retrieval to `explore`. The primary agent evaluates the evidence, makes recommendations, and writes the final response.
+Primary agents can delegate evidence retrieval to `explore` while retaining responsibility for analysis, recommendations, decisions, and the final response. For implementation tasks that need substantial discovery, OpenCode's built-in `build` agent is prompted to delegate focused searches and run independent ones in parallel. It keeps its system prompt and permissions.
 
 ### Set up repository documentation
 

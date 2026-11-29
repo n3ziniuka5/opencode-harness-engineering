@@ -4,6 +4,7 @@ import {
   BRAINSTORM_AGENT_CONFIG,
   BRAINSTORM_AGENT_NAME,
 } from "./agents/brainstorm.js";
+import { discoverySection } from "./agents/discovery.js";
 import { DRAFT_AGENT_CONFIG, DRAFT_AGENT_NAME } from "./agents/draft.js";
 import { EXPLORE_AGENT_CONFIG, EXPLORE_AGENT_NAME } from "./agents/explore.js";
 import { deslopDocsCommand } from "./commands/deslop-docs.js";
@@ -12,12 +13,20 @@ import { initHarnessEngineeringCommand } from "./commands/init-harness-engineeri
 
 const PLUGIN_ID = "n3ziniuka5.opencode-harness-engineering";
 const BUILD_COLOR: Agent.Color = "#3B82F6";
+const BUILD_DISCOVERY = discoverySection({
+  outputNoun: "implementation",
+  outputAction: "implementing a change",
+});
 const bundledAgents = {
   [ASK_AGENT_NAME]: ASK_AGENT_CONFIG,
   [BRAINSTORM_AGENT_NAME]: BRAINSTORM_AGENT_CONFIG,
   [DRAFT_AGENT_NAME]: DRAFT_AGENT_CONFIG,
   [EXPLORE_AGENT_NAME]: EXPLORE_AGENT_CONFIG,
 };
+
+function appendBuildDiscovery(existing?: string): string {
+  return existing ? `${existing}\n\n${BUILD_DISCOVERY}` : BUILD_DISCOVERY;
+}
 
 export default Plugin.define({
   id: PLUGIN_ID,
@@ -34,6 +43,14 @@ export default Plugin.define({
       }
       editor.update("build", (agent) => {
         agent.color = BUILD_COLOR;
+        const instructions = agent.instructions;
+        agent.instructions =
+          typeof instructions === "object"
+            ? {
+                ...instructions,
+                selected: appendBuildDiscovery(instructions.selected),
+              }
+            : appendBuildDiscovery(instructions);
       });
     });
     await ctx.command.transform((editor) => {

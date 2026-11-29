@@ -12,7 +12,7 @@
 
 The plugin registers bundled agents and commands without running shell commands or accessing files or the network. It uses the host user's home directory to anchor package-cache permission rules.
 
-All bundled agents allow `context7_*`, all loaded skills, and `shell` for retrieval. The bundled `explore` rules deny unlisted actions, including edits and nested delegation. Read-only shell use and narrow recursive search roots are prompt instructions, not sandbox enforcement.
+All bundled agents allow `context7_*`, all loaded skills, and `shell`. The prompts for `ask`, `brainstorm`, `draft`, and `explore` restrict shell use to read-only retrieval. The bundled `explore` rules deny unlisted actions, including edits and nested delegation. Its read-only shell rule and narrow recursive search roots are prompt instructions, not sandbox enforcement.
 
 The primary agents pre-approve `explore` delegation and ask for approval for other targets. `ask` and `brainstorm` are instructed to avoid edits; an edit request would ask for approval. `draft` pre-approves edits to dated Markdown plans directly inside `docs/exec-plans/active/`; other edits, including nested paths, ask for approval. The `edit` permission action covers edit, write, and patch.
 

@@ -1,15 +1,20 @@
 export type DiscoverySectionOptions = {
   outputNoun: string;
   outputAction: string;
+  readOnlyShell?: boolean;
 };
 
 export function discoverySection({
   outputNoun,
   outputAction,
+  readOnlyShell = false,
 }: DiscoverySectionOptions) {
   return `# Discovery
-- Inspect enough repository context to make the ${outputNoun} concrete and repo-specific.
-- Use the shell only for read-only retrieval when dedicated tools are insufficient. Do not use it to change files or other state during discovery.
+- Inspect enough repository context to make the ${outputNoun} concrete and repo-specific.${
+    readOnlyShell
+      ? "\n- Use the shell only for read-only retrieval when dedicated tools are insufficient. Do not use it to change files or other state during discovery."
+      : ""
+  }
 - Explicit user instructions take precedence over skill guidance. This does not override system or developer instructions or repository permissions. If skill guidance would make you pause or diverge from an explicit user instruction, identify the skill and its relevant instruction instead of silently changing course.
 - Before ${outputAction} that needs substantial discovery, first decide what evidence is needed for the user's request. Common evidence subjects include repo-local guidance such as durable repo instructions, plan lifecycle rules, coding rules/standards, module boundaries and dependency boundaries, testing strategy, and validation requirements; app type and user-visible surfaces; similar implementation patterns and tests; official library docs or API docs; and task-specific constraints.
 - If the user's request touches code changes, implementation planning, or verification, include the relevant engineering guidance in those evidence needs: constrain any code-change proposal with coding rules/standards, module boundaries, dependency boundaries, similar implementation patterns, and nearby tests; constrain any verification plan or advice with testing strategy and validation requirements so proposed checks match the repo's expected feedback loop.
