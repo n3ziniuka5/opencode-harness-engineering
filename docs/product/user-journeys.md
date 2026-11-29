@@ -10,10 +10,9 @@
 
 ## Load The Local Plugin In OpenCode
 
-1. OpenCode reads `opencode.json`.
-2. The config loads `./src/index.ts`.
-3. OpenCode calls the plugin server function.
-4. The config hook registers the [bundled agents and commands](../features/opencode-plugin/index.md) and disables native `plan`.
+1. Run `pnpm run build` in the checkout.
+2. Start or restart OpenCode. The project's `opencode.json` loads the built package directory.
+3. The plugin provides the [bundled agents and commands](../features/opencode-plugin/index.md), removes native `plan`, and nominates `draft` as the default.
 
 ## Create A Human-Reviewed Plan
 

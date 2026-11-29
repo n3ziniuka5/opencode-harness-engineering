@@ -2,7 +2,7 @@
 
 ## Runtime Dependencies
 
-- Runtime code imports `@opencode-ai/plugin` and local source modules.
+- Runtime code imports `@opencode/plugin`, Node built-ins, and local source modules.
 - Keep runtime dependencies minimal; adding a dependency changes package install risk and should be justified in docs or tests.
 - Plugin initialization must not require dev-only packages.
 

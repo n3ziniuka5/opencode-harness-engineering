@@ -4,8 +4,7 @@
   "compilerOptions": {
     "declaration": false,
     "noEmit": true,
-    "rootDir": ".",
-    "types": ["node"]
+    "rootDir": "."
   },
   "include": ["src", "test", "scripts"]
 }

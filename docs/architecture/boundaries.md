@@ -6,7 +6,7 @@ The package is an OpenCode server plugin bundle published to npm as `@n3ziniuka5
 
 ## Runtime Boundary
 
-`src/index.ts` is the runtime entrypoint. It imports the bundled agent config and bundled command config. It returns OpenCode hooks from the `server` function and does not perform filesystem, shell, network, or environment side effects during initialization.
+`src/index.ts` is the runtime entrypoint. Setup registers the bundled agent and command transforms and performs no filesystem, shell, network, or environment side effects.
 
 ## Agent Boundary
 
@@ -14,7 +14,7 @@ Each module under `src/agents/` owns its agent's prompt and static config. `src/
 
 ## Command Boundary
 
-Bundled command prompts and config live under `src/commands/`. The `/docs-cleanup` module owns mode normalization in `command.execute.before`, while `src/index.ts` wires the hook and preserves local command overrides. Git discovery and editing happen through OpenCode's permissioned tools at invocation time; the plugin hook does not inspect or edit the worktree.
+Bundled command prompts and executors live under `src/commands/`. The `/docs-cleanup` executor validates the mode before making session calls. OpenCode resolves local overrides and handles session routing and prompt delivery. Git discovery and editing are prompt-driven through OpenCode's permissioned tools.
 
 ## Tool Boundary
 

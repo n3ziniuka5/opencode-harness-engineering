@@ -1,6 +1,6 @@
 # Data Model
 
-This package has no database, persisted application state, or service-owned storage. The relevant data model is the set of OpenCode config objects and scaffold documentation concepts the plugin produces or registers.
+This package has no database, persisted application state, or service-owned storage. It registers OpenCode agent and command definitions and provides prompts that describe the documentation scaffold.
 
 ## Plugin Options
 
@@ -8,19 +8,11 @@ Plugin options are untrusted `PluginOptions`. No plugin options currently affect
 
 ## Agent Config
 
-`explore` is an OpenCode agent config with description, mode, model, variant, prompt, and permissions. Its invariant is that it is a read-only discovery subagent: mutation tools, nested task delegation, and todowrite are denied, while read/search tools, documentation tools, and constrained read-only shell commands are allowed. Recursive local search stays within the active workspace by default; external repository and dependency-cache searches require an exact target and retain ask-gated external-directory access.
-
-`ask` is an OpenCode agent config with description, mode, model, variant, color, prompt, and permissions. Its invariant is that it is a selectable primary answer agent that cannot edit files, can ask focused questions, can use common discovery tools, and can delegate only to `explore` for substantial research.
-
-`brainstorm` is an OpenCode agent config with description, mode, model, variant, color, prompt, and permissions. Its invariant is that it is a selectable primary ideation agent that cannot edit files, can ask focused questions, can use common discovery tools, and can delegate only to `explore` before making repo-specific claims.
-
-`draft` is an OpenCode agent config with description, mode, model, variant, color, prompt, and permissions. Its invariant is that it can write only active execution plan files, cannot edit implementation files through its agent-level permission policy, delegates non-trivial source retrieval to `explore` while retaining planning and judgment, and is forced as `default_agent` while the plugin is loaded. Native `plan` is represented only as `{ disable: true }` in the plugin-mutated config. Native `build` remains a partial incoming config object with only `color` forced to `secondary` by this plugin.
-
-All bundled agents use `high` reasoning effort. Their configs omit unsupported sampling parameters rather than storing undefined compatibility values. Their configured theme colors are `accent` for `ask`, `success` for `brainstorm`, and `primary` for `draft`; `explore` intentionally has no plugin-pinned color.
+Bundled agent definitions provide a replacement `system` prompt and a model reference that includes the preferred `high` reasoning variant. Permissions are ordered `{ action, resource, effect }` rules. The last matching rule takes precedence; unlisted actions therefore follow the agent's wildcard rule. The [agent contract](api-contracts.md#agent-contract) describes bundled defaults and user overrides.
 
 ## Command Config
 
-`init-harness-engineering` is an OpenCode command config with a description and template. It intentionally has no fixed agent, model, or subtask value so the active/default implementation agent runs it.
+A bundled command definition has a name, description, and executor. The executor receives raw prompt text, attachments, session ID, and delivery mode. It prepares the text and leaves prompt admission to OpenCode.
 
 ## Documentation Scaffold Concepts
 

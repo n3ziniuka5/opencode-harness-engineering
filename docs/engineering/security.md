@@ -10,17 +10,17 @@
 
 ## Current Posture
 
-The plugin registers bundled agents and commands without accessing the network, shell, filesystem, or environment during initialization.
+The plugin registers bundled agents and commands without running shell commands or accessing files or the network. It uses the host user's home directory to anchor package-cache permission rules.
 
-The `explore` agent denies wildcard access, edits, nested task delegation, and todowrite. It allows local read/search tools, `webfetch`, `websearch`, `context7_*`, ask-gated external directory reads, and bash only for read-only commands that do not modify files or add/change git-tracked files. Its prompt separately limits recursive search roots to the active workspace or an exact external repository or dependency cache; default guidance lookup is bounded by the current Git worktree (or the current directory outside Git). These are prompt instructions, not filesystem enforcement.
+All bundled agents allow `context7_*`, all loaded skills, and `shell` for retrieval. The bundled `explore` rules deny unlisted actions, including edits and nested delegation. Read-only shell use and narrow recursive search roots are prompt instructions, not sandbox enforcement.
 
-The `ask` and `brainstorm` agents deny edits, explicitly allow common discovery and coordination tools, and allow task delegation only to `explore`. They leave unspecified non-edit tools unset so OpenCode can apply its default ask behavior.
+The primary agents pre-approve `explore` delegation and ask for approval for other targets. `ask` and `brainstorm` are instructed to avoid edits; an edit request would ask for approval. `draft` pre-approves edits to dated Markdown plans directly inside `docs/exec-plans/active/`; other edits, including nested paths, ask for approval. The `edit` permission action covers edit, write, and patch.
 
-The `draft` agent denies edits by default except dated active plan files under `docs/exec-plans/active/`, allows read-oriented discovery tools, `webfetch`, `websearch`, `skill`, `todowrite`, narrow user questions, and allows task delegation only to `explore`. Native `plan` is disabled so OpenCode's native plan-mode reminder cannot override the bundled write allowance for active plan files.
+`external_directory` allows common per-user package caches for JavaScript/TypeScript, Python, Go, Rust, .NET, Ruby, PHP, and the Java, Kotlin, and Scala ecosystems. The latter includes Maven, Gradle, Kotlin/Native, Ivy cache and local repository, Coursier, and sbt boot directories. Parent directories, unrelated external paths, and custom cache paths outside the allowlist ask for approval. See `src/agents/permissions.ts` for the allowlist.
 
 ## Slash Command Input
 
-Only pass trusted input to `/docs-cleanup`. [OpenCode 1.14.25](https://github.com/anomalyco/opencode/blob/v1.14.25/packages/opencode/src/session/prompt.ts#L1564-L1600) and [1.19.6](https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/session/prompt.ts#L1372-L1409) append unused arguments and expand inline shell syntax before `command.execute.before`. The plugin rejects invalid modes before model dispatch, after expansion. Do not forward untrusted strings to the command from automation. OpenCode 1.19.6 displays the usage error in server logs and may show a generic error to the client.
+On v2, the bundled executors receive raw arguments without shell expansion. Init inserts them as prompt text; cleanup rejects unsupported modes before switching agents or submitting a prompt. Same-name config or Markdown overrides use OpenCode's own command-template semantics, not these executors. On plugin `1.x`, the legacy host can expand inline shell syntax before the cleanup hook, so only pass trusted interactive input there.
 
 Cleanup uses existing `build` and `explore` permissions. The worktree scope and editorial rules are prompt instructions, not an access boundary.
 

@@ -1,5 +1,9 @@
-import type { Hooks } from "@opencode-ai/plugin";
 import { discoverySection } from "../agents/discovery.js";
+import {
+  type CommandDefinition,
+  type CommandSession,
+  submitCommandPrompt,
+} from "./session.js";
 
 export const DOCS_CLEANUP_COMMAND_NAME = "docs-cleanup";
 
@@ -79,26 +83,24 @@ function parseDocsCleanupMode(args: string): DocsCleanupMode | undefined {
   }
 }
 
-export const prepareDocsCleanupCommand: NonNullable<
-  Hooks["command.execute.before"]
-> = async (input, output) => {
-  if (input.command !== DOCS_CLEANUP_COMMAND_NAME) return;
+export function docsCleanupCommand(
+  session: Pick<CommandSession, "switchAgent" | "prompt">,
+): CommandDefinition {
+  return {
+    name: DOCS_CLEANUP_COMMAND_NAME,
+    description: DOCS_CLEANUP_COMMAND_DESCRIPTION,
+    async execute(invocation) {
+      const mode = parseDocsCleanupMode(invocation.prompt.text);
+      if (mode === undefined) {
+        throw new Error("Usage: /docs-cleanup [uncommitted|branch|full]");
+      }
 
-  const part = output.parts.find((part) => part.type === "text");
-  const template = DOCS_CLEANUP_COMMAND_TEMPLATE;
-  if (
-    part?.type !== "text" ||
-    (part.text !== template && !part.text.startsWith(`${template}\n\n`))
-  ) {
-    return;
-  }
-
-  // OpenCode expands inline shell syntax before this hook; this is mode
-  // validation for trusted slash input, not a pre-expansion safety boundary.
-  const mode = parseDocsCleanupMode(input.arguments);
-  if (mode === undefined) {
-    throw new Error("Usage: /docs-cleanup [uncommitted|branch|full]");
-  }
-
-  part.text = `${template}\n\n${MODE_LINE}${mode}`;
-};
+      const text = `${DOCS_CLEANUP_COMMAND_TEMPLATE}\n\n${MODE_LINE}${mode}`;
+      await session.switchAgent({
+        sessionID: invocation.sessionID,
+        agent: DOCS_CLEANUP_COMMAND_CONFIG.agent,
+      });
+      await submitCommandPrompt(session, invocation, text);
+    },
+  };
+}

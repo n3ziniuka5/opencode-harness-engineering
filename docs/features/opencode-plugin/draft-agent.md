@@ -16,13 +16,11 @@
 ## Behavior
 
 - Agent id is `draft`.
-- Uses `high` reasoning with its [fixed model](../../../README.md#what-it-adds).
+- Prefers `high` reasoning with its [bundled model](../../../README.md#what-it-adds).
 - Unsupported sampling parameters are absent because GPT-6 does not accept them at non-`none` reasoning effort.
-- Color is `primary`.
+- The bundled color is orange.
 - Mode is `all`.
-- Registration assigns `config.agent.draft` directly so the bundled config overrides same-named user entries while the plugin is loaded.
-- Registration also assigns `config.agent.plan = { disable: true }` so OpenCode's native `plan` agent is hidden and cannot inject native plan-mode reminders.
-- Registration always sets `config.default_agent = "draft"`, including when incoming config leaves the default unset or points to `ask`, `brainstorm`, `build`, `plan`, or another agent.
+- The plugin removes native `plan` to avoid its reminders and nominates `draft` as the default. OpenCode applies `agents.draft` overrides and an explicit `default_agent` afterward.
 - The [shared discovery prompt](../../../src/agents/discovery.ts) guides retrieval of local instructions, engineering boundaries, similar implementation patterns, and nearby tests. Proposed changes must follow discovered engineering guidance; the Verification plan must follow the testing strategy and validation rules.
 - Verification plans name relevant existing test files/cases and the behavior each check protects, reuse sufficient coverage, and justify cohesive extensions or focused cases by behavioral need. They reject duplicate, tautological, and edit-mirroring assertions, including prose-edit confirmation inside existing tests, while allowing absence assertions that protect a required public contract.
 - Bug-fix verification prefers meaningful automated fail-before/pass-after reproduction. When the harness cannot supply it, plans must name concrete alternative checks, expected evidence, reasons, limitations, and absent automated regression protection; unmet mandatory repository gates must be surfaced. Instruction-only changes use review and relevant existing checks. Detailed repository policy lives in `docs/engineering/testing-strategy.md`.
@@ -37,16 +35,11 @@
 
 ## Permission Contract
 
-- Edits are denied by default.
-- Edits are allowed only for `docs/exec-plans/active/????-??-??-*.md`.
-- The agent can use read-oriented repository discovery tools, `webfetch`, `websearch`, `skill`, `todowrite`, and narrow user questions.
-- Delegation is limited to the read-only `explore` subagent registered by this plugin.
+Uses the same [bundled permissions as `ask`](ask-agent.md#permission-contract), with edits to `docs/exec-plans/active/????-??-??-*.md` pre-approved directly in `active/`. Other edits, including nested paths, ask for approval.
 
 ## Non-Obvious Constraints
 
 - Keep this workflow registered as `draft`, not `plan`, so OpenCode does not inject native read-only plan reminders.
-- Keep native `config.agent.plan` disabled while this plugin is loaded; otherwise users can accidentally select native `plan` and re-enter the reminder conflict.
-- Keep `draft` as the config-hook default agent while this plugin is loaded; this is an intentional override of user-provided `default_agent` values.
 - Keep external contract changes first in the implementation plan when they are added, removed, or behaviorally changed.
 - The `Documentation updates` handoff is for implementation follow-up and does not replace conforming to scanned documentation and local instructions while drafting.
 - Generated plans split the handoff into `Documentation governance to read first:` and `Candidate documentation touchpoints:` so implementers evaluate candidate files after reading governing indexes, lifecycle notes, generated-document rules, local instructions, or other nearby guidance.

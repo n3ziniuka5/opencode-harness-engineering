@@ -2,7 +2,7 @@
 
 ## Entry Points First
 
-Target application entrypoints, not internals. For this package, the main entrypoints are the package exports, default OpenCode plugin module, `server` hooks, and config-registered agents and commands. Tests that drive these surfaces verify real behavior and survive internal refactors.
+Target application entrypoints, not internals. For this package, exercise the built exports, the default plugin's `setup`, and the registered agent transform and command executors.
 
 ## Coverage Selection
 
@@ -16,10 +16,19 @@ If the available harness cannot supply meaningful automated reproduction, docume
 
 ## Current Test Scope
 
-- `test/plugin.test.ts` covers the server export, no bundled tools, agent registration and permissions, model settings, config defaults and overrides, and prompt boundaries for retrieval scope, caller-owned reasoning, and skill priority.
-- `test/init-harness-engineering-command.test.ts` verifies slash-command registration, stable prompt sentinels, and preservation of user-defined command config.
-- `test/docs-cleanup-command.test.ts` exercises registration, preservation of a local override, argument normalization, and rejection before model dispatch through the plugin hooks. Use live OpenCode with disposable Git fixtures to check prompt-driven behavior: compare the cleanup delta to the initial worktree, verify the index and stack metadata are unchanged, and inspect the trace for `explore` retrieval before edits. Representative fixture results do not guarantee future model behavior.
+- `test/plugin.test.ts` covers the v2 export, default nomination, native-agent handling, replay isolation, preferred models, permissions, and prompt boundaries.
+- The command tests invoke registered executors and record session calls. They cover literal arguments, mode normalization and rejection, switch failure, attachments, and delivery.
 - `scripts/check-docs.ts` validates the repository documentation scaffold and acts as a docs guardrail through `pnpm run docs:check`.
+
+## Host Compatibility
+
+Use the published `@opencode/cli@2.4.2` in a disposable project with isolated XDG directories. After the host has loaded the plugin, check `opencode plugin list`, `opencode api agent.list`, and `opencode api command.list` against the built checkout and the installed `npm pack` artifact. Check config precedence separately with `default_agent`, agent field and permission overrides, `experimental.subagent_depth: 0`, and same-name JSON and Markdown commands.
+
+For dispatch, use an observer plugin with `ctx.session.hook("prompt", …)` that records the input and throws before admission. Post command arguments to `/api/session/:sessionID/command` and check the observer, usage error, and persisted agent/model routing rather than treating the intercepted call as a success.
+
+On v2.4.2, the pre-port v1 build did not register its inventory. Both ported artifacts showed the stable ID, four bundled agents, both commands, `draft` first, `plan` absent, and preserved native `build` fields. The override fixture reported `ask` first, honored agent fields and permissions, retained depth `0` in resolved config, and dispatched both local commands, bypassing bundled cleanup validation. The observer confirmed literal init text, attachments and delivery, cleanup switching to `build` without a model change, and invalid cleanup input producing the usage error without a prompt or switch.
+
+For prompt-driven cleanup checks, use disposable Git fixtures: compare the delta to the initial worktree, verify the index and stack metadata are unchanged, and inspect the trace for `explore` retrieval before edits. The dispatch smoke does not test model availability or behavior.
 
 ## Unit Tests
 
