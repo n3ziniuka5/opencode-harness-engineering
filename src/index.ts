@@ -13,10 +13,13 @@ import { initHarnessEngineeringCommand } from "./commands/init-harness-engineeri
 
 const PLUGIN_ID = "n3ziniuka5.opencode-harness-engineering";
 const BUILD_COLOR: Agent.Color = "#3B82F6";
-const BUILD_DISCOVERY = discoverySection({
+const BUILD_INSTRUCTIONS = `${discoverySection({
   outputNoun: "implementation",
   outputAction: "implementing a change",
-});
+})}
+
+# Testing
+- Reuse existing behavioral coverage when it’s sufficient. Add or extend tests only to cover a meaningful gap, not just to show that an edit was made.`;
 const bundledAgents = {
   [ASK_AGENT_NAME]: ASK_AGENT_CONFIG,
   [BRAINSTORM_AGENT_NAME]: BRAINSTORM_AGENT_CONFIG,
@@ -24,8 +27,8 @@ const bundledAgents = {
   [EXPLORE_AGENT_NAME]: EXPLORE_AGENT_CONFIG,
 };
 
-function appendBuildDiscovery(existing?: string): string {
-  return existing ? `${existing}\n\n${BUILD_DISCOVERY}` : BUILD_DISCOVERY;
+function appendBuildInstructions(existing?: string): string {
+  return existing ? `${existing}\n\n${BUILD_INSTRUCTIONS}` : BUILD_INSTRUCTIONS;
 }
 
 export default Plugin.define({
@@ -48,9 +51,9 @@ export default Plugin.define({
           typeof instructions === "object"
             ? {
                 ...instructions,
-                selected: appendBuildDiscovery(instructions.selected),
+                selected: appendBuildInstructions(instructions.selected),
               }
-            : appendBuildDiscovery(instructions);
+            : appendBuildInstructions(instructions);
       });
     });
     await ctx.command.transform((editor) => {
