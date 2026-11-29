@@ -32,11 +32,12 @@ See `docs/architecture/index.md` for detailed boundaries, dependency rules, API 
 - `src/index.ts`: plugin entrypoint, transform registration, and exports.
 - `src/agents/ask.ts`: `ask` primary answer agent prompt, model, permissions, and OpenCode agent config.
 - `src/agents/brainstorm.ts`: `brainstorm` primary ideation agent prompt, model, permissions, and OpenCode agent config.
-- `src/agents/discovery.ts`: shared discovery prompt section used by `ask`, `brainstorm`, `draft`, and `/docs-cleanup`.
+- `src/agents/discovery.ts`: shared discovery prompt section used by `ask`, `brainstorm`, `draft`, and both cleanup commands.
 - `src/agents/explore.ts`: `explore` subagent prompt, model, read-only permissions, and OpenCode agent config.
 - `src/agents/draft.ts`: `draft` agent prompt and OpenCode agent config.
 - `src/commands/init-harness-engineering.ts`: scaffold prompt and literal argument handling.
-- `src/commands/docs-cleanup.ts`: cleanup prompt, mode validation, and switch to `build` before dispatch.
+- `src/commands/cleanup.ts`: shared cleanup dispatch and Git scoping instructions.
+- `src/commands/deslop-docs.ts` and `src/commands/deslop-tests.ts`: domain-specific inventory, editing, and validation prompts.
 - `test/`: executable plugin contract tests.
 - `scripts/`: repository guardrails that agents and CI can run.
 - `docs/`: durable project knowledge and harness-engineering operating docs.
@@ -52,7 +53,7 @@ See the [agent feature docs](docs/features/opencode-plugin/index.md) and [securi
 ## Bundled Commands
 
 - `/init-harness-engineering` asks the active agent to create or update the Markdown documentation scaffold.
-- `/docs-cleanup` runs on native `build`, which uses `explore` to discover Git scope and documentation guidance at invocation time. The plugin validates the mode before model dispatch; discovery, scope selection, and editing are prompt-driven.
+- `/deslop-docs` compacts authored documentation; `/deslop-tests` removes low-value tests and consolidates redundant coverage. Both validate the mode before opening a background `build` child that uses `explore` to discover Git scope and applicable guidance. Discovery, scope selection, and editing are prompt-driven.
 
 ## Growth Path
 

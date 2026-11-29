@@ -14,7 +14,7 @@ Each module under `src/agents/` owns its agent's prompt and static config. `src/
 
 ## Command Boundary
 
-Bundled command prompts and executors live under `src/commands/`. The `/docs-cleanup` executor validates the mode before making session calls. OpenCode resolves local overrides and handles session routing and prompt delivery. Git discovery and editing are prompt-driven through OpenCode's permissioned tools.
+Bundled command prompts and executors live under `src/commands/`. The cleanup commands share mode validation, background child creation through the session SDK, and Git scoping instructions. Each command owns its candidate inventory and editing rules. OpenCode resolves local overrides and handles prompt delivery and child reports. Git discovery and editing are prompt-driven through OpenCode's permissioned tools.
 
 ## Tool Boundary
 

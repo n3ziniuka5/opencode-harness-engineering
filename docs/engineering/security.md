@@ -20,9 +20,9 @@ The primary agents pre-approve `explore` delegation and ask for approval for oth
 
 ## Slash Command Input
 
-On v2, the bundled executors receive raw arguments without shell expansion. Init inserts them as prompt text; cleanup rejects unsupported modes before switching agents or submitting a prompt. Same-name config or Markdown overrides use OpenCode's own command-template semantics, not these executors. On plugin `1.x`, the legacy host can expand inline shell syntax before the cleanup hook, so only pass trusted interactive input there.
+On v2, the bundled executors receive raw arguments without shell expansion. Init inserts them as prompt text; cleanup rejects unsupported modes before creating a child or submitting a prompt. Same-name config or Markdown overrides use OpenCode's own command-template semantics, not these executors. On plugin `1.x`, the legacy host can expand inline shell syntax before the cleanup hook, so only pass trusted interactive input there.
 
-Cleanup uses existing `build` and `explore` permissions. The worktree scope and editorial rules are prompt instructions, not an access boundary.
+Cleanup uses existing `build` and `explore` permissions. OpenCode also carries the parent's session permissions into the cleanup child. The worktree scope and editorial rules are prompt instructions, not an access boundary.
 
 ## Dependency Review
 

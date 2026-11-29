@@ -32,7 +32,9 @@ Source of truth: `src/commands/` and the [command feature docs](../features/open
 
 `/init-harness-engineering` inserts raw user focus literally at `$ARGUMENTS` and inherits the session agent and model.
 
-`/docs-cleanup [uncommitted|branch|full]` accepts a blank argument for automatic mode. Invalid input yields `Usage: /docs-cleanup [uncommitted|branch|full]` before switching agents or submitting a prompt. Valid input selects `build` for the session and submits the template with one normalized mode line, retaining the selected model. Both executors forward command attachments and delivery without evaluating shell syntax.
+`/deslop-docs` and `/deslop-tests` trim arguments and accept `uncommitted`, `branch`, `full`, or a blank argument for automatic mode. Invalid input yields `Usage: /<command> [uncommitted|branch|full]` before any session calls. Valid input creates a linked `build` child with the parent's selected model, then submits the template with one normalized final mode line. The parent keeps its agent, model, and conversation; OpenCode delivers the child's report back to it. Each bundled executor forwards command attachments and delivery without evaluating shell syntax.
+
+Both package entrypoints export the `DESLOP_DOCS_COMMAND_*` and `DESLOP_TESTS_COMMAND_*` name, description, template, and config constants. The old `DOCS_CLEANUP_COMMAND_*` and `TESTS_CLEANUP_COMMAND_*` export names are aliases for the renamed commands. Only the new slash command names are bundled.
 
 ## Local Development Config Contract
 

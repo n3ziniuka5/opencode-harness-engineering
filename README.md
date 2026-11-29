@@ -1,6 +1,6 @@
 # OpenCode Agents for Harness Engineering
 
-This OpenCode server plugin adds agents for exploring, answering questions, brainstorming, and drafting implementation plans. It also provides commands to set up and compact repository documentation.
+This OpenCode server plugin adds agents for exploring, answering questions, brainstorming, and drafting implementation plans. It also provides commands to set up and compact repository documentation and consolidate test coverage.
 
 ## What It Adds
 
@@ -66,13 +66,17 @@ Keep the documentation under the repository's `docs/` directory. You can customi
 
 ### Compact existing documentation
 
-Run `/docs-cleanup` inside a Git worktree to tighten authored docs across text formats. Choose `uncommitted` for local changes, `branch` for changes against the branch's base tip, or `full` for the whole worktree. With no argument, the command chooses a scope from the worktree state. It switches the session to `build` until you switch again, keeps the selected model, and leaves edits unstaged. See the [command reference](docs/features/opencode-plugin/docs-cleanup-command.md) for scope and permissions.
+Run `/deslop-docs` inside a Git worktree to tighten authored docs across text formats. Choose `uncommitted` for local changes, `branch` for changes against the branch's base tip, or `full` for the whole worktree. With no argument, the command chooses a scope from the worktree state. Cleanup runs in a background `build` session using your selected model and leaves edits unstaged. See the [command reference](docs/features/opencode-plugin/deslop-docs-command.md) for scope and permissions.
+
+### Consolidate test coverage
+
+Run `/deslop-tests` inside a Git worktree to remove low-value cases and consolidate redundant tests while preserving distinct application behavior. It uses the same Git modes and background execution as `/deslop-docs`. In a diff mode it starts with changed tests and may edit an unchanged case when it directly overlaps a changed case. See the [command reference](docs/features/opencode-plugin/deslop-tests-command.md) for scope and validation.
 
 Same-name entries in `commands` or local command Markdown override the bundled slash commands.
 
 ### Configure subagent depth
 
-If `experimental.subagent_depth` is omitted, OpenCode v2 defaults to `1`, so subagents cannot launch other subagents. Set it to `0` to disable subagent launches entirely. Agent permissions still apply independently.
+If `experimental.subagent_depth` is omitted, OpenCode v2 defaults to `1`. Use at least `2` when running a cleanup command from the main session so its `build` child can delegate to `explore`. A depth of `0` disables tool-based subagent delegation. Agent permissions still apply independently.
 
 ## Model and Prompt Defaults
 

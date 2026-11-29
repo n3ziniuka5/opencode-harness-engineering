@@ -9,9 +9,30 @@ type AgentEditor = Parameters<AgentTransform>[0];
 type EditableAgent = NonNullable<ReturnType<AgentEditor["get"]>>;
 type Command = Parameters<Parameters<CommandTransform>[0]["add"]>[0];
 type Invocation = Parameters<Command["execute"]>[0];
-type Session = Pick<Context["session"], "switchAgent" | "prompt">;
+type Session = Pick<Context["session"], "get" | "create" | "prompt">;
+type SessionInfo = Awaited<ReturnType<Session["get"]>>;
+type GetSession = Parameters<Session["get"]>[0];
+type CreateSession = NonNullable<Parameters<Session["create"]>[0]>;
 type Prompt = Parameters<Session["prompt"]>[0];
-type Switch = Parameters<Session["switchAgent"]>[0];
+
+export const sessionID = "ses_fixture" as Invocation["sessionID"];
+export const childSessionID = "ses_fixture_child" as Invocation["sessionID"];
+export const sessionModel = {
+  providerID: "openai",
+  id: "gpt-6.2-sol",
+  variant: "high",
+};
+
+const parentSession: SessionInfo = {
+  id: sessionID,
+  agent: Agent.ID.make("ask"),
+  model: sessionModel,
+  projectID: "fixture" as SessionInfo["projectID"],
+  location: { directory: "/fixture" as SessionInfo["location"]["directory"] },
+  time: { created: 0, updated: 0 },
+  cost: 0 as SessionInfo["cost"],
+  tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+};
 
 export function defaultAgent(id: string) {
   return structuredClone(
@@ -19,17 +40,26 @@ export function defaultAgent(id: string) {
   ) as EditableAgent;
 }
 
-export async function setupPlugin(switchError?: Error) {
+export async function setupPlugin(createError?: Error) {
   const agentTransforms: AgentTransform[] = [];
   const commandTransforms: CommandTransform[] = [];
   const calls: Array<
-    { type: "switch"; input: Switch } | { type: "prompt"; input: Prompt }
+    | { type: "get"; input: GetSession }
+    | { type: "create"; input: CreateSession }
+    | { type: "prompt"; input: Prompt }
   > = [];
   const dispose = async () => {};
   const session: Session = {
-    async switchAgent(input) {
-      calls.push({ type: "switch", input });
-      if (switchError) throw switchError;
+    async get(input) {
+      calls.push({ type: "get", input });
+      assert.equal(input.sessionID, sessionID);
+      return parentSession;
+    },
+    async create(input) {
+      assert.ok(input);
+      calls.push({ type: "create", input });
+      if (createError) throw createError;
+      return { ...parentSession, id: childSessionID, parentID: sessionID };
     },
     async prompt(input) {
       calls.push({ type: "prompt", input });
@@ -100,8 +130,6 @@ export async function setupPlugin(switchError?: Error) {
     },
   };
 }
-
-export const sessionID = "ses_fixture" as Invocation["sessionID"];
 
 export function invoke(
   text: string,
