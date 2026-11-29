@@ -1,6 +1,6 @@
 # Execution Plans
 
-Execution plans are temporary, single-task coordination documents. They help agents and maintainers track complex work while it is active, but they are not the source of truth for current product behavior, architecture, operations, or engineering rules.
+Execution plans coordinate active work. Keep lasting decisions and rules in the durable docs listed below.
 
 ## Active Plans
 
@@ -9,7 +9,6 @@ Execution plans are temporary, single-task coordination documents. They help age
 - Keep active plans focused on the work being executed now: goal, constraints, verified context, implementation steps, validation, and open decisions.
 - Do not create `docs/exec-plans/active/index.md`.
 - Do not list or link to individual plans in this index.
-- Do not use active plans to replace durable documentation in product, feature, architecture, engineering, runbook, quality, generated, or reference docs.
 
 ## On Completion
 

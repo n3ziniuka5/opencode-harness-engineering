@@ -13,7 +13,7 @@
 1. OpenCode reads `opencode.json`.
 2. The config loads `./src/index.ts`.
 3. OpenCode calls the plugin server function.
-4. The plugin registers `explore`, `ask`, `brainstorm`, `draft`, and `init-harness-engineering` config through returned hooks, and disables native `plan`.
+4. The config hook registers the [bundled agents and commands](../features/opencode-plugin/index.md) and disables native `plan`.
 
 ## Create A Human-Reviewed Plan
 

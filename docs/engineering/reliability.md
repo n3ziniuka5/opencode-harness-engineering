@@ -9,10 +9,7 @@
 
 ## Current Validation
 
-- `pnpm run typecheck` typechecks source, tests, and scripts.
-- `pnpm run test` verifies the plugin contract, bundled agent registration, and command registration.
-- `pnpm run docs:check` verifies required knowledge files and scaffold index tables.
-- `pnpm run build` emits the npm package artifact.
+See [validation](validation.md) for check and build commands and [current test scope](testing-strategy.md#current-test-scope) for regression coverage.
 
 ## Failure Modes
 
@@ -21,5 +18,4 @@
 - Existing `agent.build` entries are preserved except `color`, which is forced to `secondary`.
 - Existing `default_agent` config is always set to `"draft"`, including when it was unset or named another agent.
 - Existing global `subagent_depth` values, including `0`, are preserved; an unset depth defaults to `3` on runtimes that support it.
-- Existing user-defined `init-harness-engineering` config entries are preserved by `??=` registration.
-- Long prompt regressions are guarded by sentinel tests instead of brittle full snapshots.
+- Existing user-defined slash commands take precedence over bundled commands.

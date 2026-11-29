@@ -21,12 +21,8 @@
 - Color is `success`.
 - Mode is `primary` so users can select it directly without surfacing it as a subagent.
 - Registration assigns `config.agent.brainstorm` directly so this bundled config replaces a preexisting same-named agent entry while the plugin is loaded.
-- The prompt starts with `Role: You are the brainstorm agent.` and uses outcome-first GPT-6-reviewed sections for personality, goal, discovery, success criteria, constraints, output, and stop rules.
 - The agent expands the option space, groups useful directions, names tradeoffs and risks, and recommends a starting point when enough context exists.
-- The shared `# Discovery` section tells the agent to inspect enough context, turn evidence needs into concrete retrieval requests with expected source shapes, launch parallel `explore` tasks for independent retrieval, avoid repeating completed searches merely to rediscover results, read cited sources for its own analysis, launch focused follow-up retrieval for gaps or conflicts, read durable docs and local instructions, and name documentation updates when docs and implementation patterns conflict.
-- The shared section makes explicit user instructions take precedence over skill guidance without relaxing system, developer, or permission constraints. If skill guidance causes a pause or redirect, the agent identifies the skill and relevant instruction.
-- `explore` may retrieve facts, examples, and constraints, while option generation, tradeoff analysis, convergence, recommendations, and the final option set remain `brainstorm`'s responsibility.
-- When brainstorming options that touch code changes, implementation planning, or verification, shared discovery stays conditional on that request and adds the relevant engineering guidance categories: coding rules/standards, module boundaries, dependency boundaries, similar implementation patterns, nearby tests, testing strategy, and validation requirements.
+- The [shared discovery prompt](../../../src/agents/discovery.ts) delegates retrieval of facts, examples, and constraints to `explore`. `brainstorm` owns the options, tradeoffs, and recommendations. Discovery includes relevant engineering rules and tests when options involve code, planning, or verification.
 - The agent must ask a focused question when the objective or constraints would materially change the option set.
 - If the user confirms an idea and asks for implementation, the agent asks them to switch to `draft` for an implementation plan or `build` for code changes instead of implementing directly.
 - Users must restart OpenCode after installing or upgrading the plugin before a running session sees changed agent definitions.
@@ -46,4 +42,3 @@ Responses provide concise framing, grouped options, tradeoffs and risks, a recom
 
 - Keep this agent ideation-oriented. Do not add file-write permissions or implementation instructions without a product decision.
 - Keep speculative ideas clearly separate from established repository behavior.
-- Keep unsupported sampling parameters out of this high-effort GPT-6 config.

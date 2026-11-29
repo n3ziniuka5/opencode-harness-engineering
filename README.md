@@ -1,6 +1,6 @@
 # OpenCode Agents for Harness Engineering
 
-This OpenCode server plugin adds agents for exploring, answering questions, brainstorming, and drafting implementation plans. It also provides `/init-harness-engineering` to set up repository documentation for agents.
+This OpenCode server plugin adds agents for exploring, answering questions, brainstorming, and drafting implementation plans. It also provides commands to set up and compact repository documentation.
 
 ## What It Adds
 
@@ -51,6 +51,10 @@ Primary agents can delegate search and retrieval to `explore`. The primary agent
 Run `/init-harness-engineering` in the target repository to have the active implementation agent create or update a documentation scaffold. The command uses the active agent's model.
 
 Keep the documentation under the repository's `docs/` directory. You can customize its structure and style as long as agents have a way to find the context they need, such as through `index.md` files.
+
+### Compact existing documentation
+
+Run `/docs-cleanup` inside a Git worktree to tighten authored docs across text formats. Choose `uncommitted` for local changes, `branch` for changes against the branch's base tip, or `full` for the whole worktree. With no argument, the command chooses a scope from the worktree state. It uses `build` with read-only discovery from `explore` and leaves edits unstaged. See the [command reference](docs/features/opencode-plugin/docs-cleanup-command.md) for scope and permissions.
 
 ### Configure subagent depth
 
