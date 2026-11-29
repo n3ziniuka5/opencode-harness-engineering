@@ -24,7 +24,7 @@ Source of truth: `src/index.ts` and `src/agents/`. See the [agent feature docs](
 
 [`draft`](../features/opencode-plugin/draft-agent.md) is the planning agent with an orange color. Plans distinguish documentation governance to read first from candidate files to evaluate. Deprecated `PLAN_AGENT_NAME`, `PLAN_AGENT_DESCRIPTION`, and `PLAN_AGENT_CONFIG` remain aliases of the corresponding `DRAFT_AGENT_*` exports. Use `DRAFT_AGENT_PROMPT`; `PLAN_AGENT_PROMPT` is not exported.
 
-The transform removes native `plan` and nominates `draft` as the default. It supplies a blue `build` color and appends discovery guidance to `build.instructions`, with a blank line after any existing active text. For a `{ selected, unselected }` pair, only `selected` changes. The transform leaves `build.system`, model, mode, and permissions intact.
+The transform removes native `plan` and nominates `draft` as the default. It supplies a blue `build` color and appends discovery and test-selection guidance to `build.instructions`, with a blank line after any existing active text. For a `{ selected, unselected }` pair, only `selected` changes. The transform leaves `build.system`, model, mode, and permissions intact.
 
 Config-backed `agents` fields, permissions, and `default_agent` apply afterward. OpenCode owns delegation depth (`experimental.subagent_depth`, default `1`), including explicit values such as `0`.
 

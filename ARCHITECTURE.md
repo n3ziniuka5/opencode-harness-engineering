@@ -47,7 +47,7 @@ See `docs/architecture/index.md` for detailed boundaries, dependency rules, API 
 - `explore` retrieves and cites evidence without editing or making recommendations.
 - `ask` answers from evidence, `brainstorm` develops options and tradeoffs, and `draft` writes plans for human review. The primary agent owns interpretation and decisions when it delegates retrieval to `explore`.
 - `draft` is the proposed default and can edit dated active plans without approval. The plugin removes native `plan`.
-- The agent transform gives native `build` a default color and adds shared discovery guidance to its active instructions. OpenCode still supplies the base system prompt and enforces delegation permissions and depth.
+- The agent transform gives native `build` a default color and adds shared discovery guidance and test-selection guidance to its active instructions. OpenCode still supplies the base system prompt and enforces delegation permissions and depth.
 
 See the [agent feature docs](docs/features/opencode-plugin/index.md) and [security posture](docs/engineering/security.md#current-posture) for behavior and permissions.
 
