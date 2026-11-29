@@ -7,6 +7,11 @@ import {
 import { DRAFT_AGENT_CONFIG, DRAFT_AGENT_NAME } from "./agents/draft.js";
 import { EXPLORE_AGENT_CONFIG, EXPLORE_AGENT_NAME } from "./agents/explore.js";
 import {
+  DOCS_CLEANUP_COMMAND_CONFIG,
+  DOCS_CLEANUP_COMMAND_NAME,
+  prepareDocsCleanupCommand,
+} from "./commands/docs-cleanup.js";
+import {
   INIT_HARNESS_ENGINEERING_COMMAND_CONFIG,
   INIT_HARNESS_ENGINEERING_COMMAND_NAME,
 } from "./commands/init-harness-engineering.js";
@@ -81,6 +86,8 @@ function registerInitHarnessEngineeringCommand(config: MutableConfig) {
 }
 
 const server: Plugin = async () => {
+  let usesBundledDocsCleanup = false;
+
   return {
     async config(input) {
       const mutableConfig = input as MutableConfig;
@@ -92,7 +99,17 @@ const server: Plugin = async () => {
       disableNativePlanAgent(mutableConfig);
       setDraftDefaultAgent(mutableConfig);
       setDefaultSubagentDepth(mutableConfig);
+      mutableConfig.command ??= {};
+      const cleanupCommand = (mutableConfig.command[
+        DOCS_CLEANUP_COMMAND_NAME
+      ] ??= DOCS_CLEANUP_COMMAND_CONFIG);
+      usesBundledDocsCleanup =
+        cleanupCommand.template === DOCS_CLEANUP_COMMAND_CONFIG.template;
       registerInitHarnessEngineeringCommand(mutableConfig);
+    },
+    async "command.execute.before"(input, output) {
+      if (usesBundledDocsCleanup)
+        await prepareDocsCleanupCommand(input, output);
     },
   };
 };
@@ -129,6 +146,12 @@ export {
   PLAN_AGENT_DESCRIPTION,
   PLAN_AGENT_NAME,
 } from "./agents/draft.js";
+export {
+  DOCS_CLEANUP_COMMAND_CONFIG,
+  DOCS_CLEANUP_COMMAND_DESCRIPTION,
+  DOCS_CLEANUP_COMMAND_NAME,
+  DOCS_CLEANUP_COMMAND_TEMPLATE,
+} from "./commands/docs-cleanup.js";
 export {
   INIT_HARNESS_ENGINEERING_COMMAND_CONFIG,
   INIT_HARNESS_ENGINEERING_COMMAND_DESCRIPTION,

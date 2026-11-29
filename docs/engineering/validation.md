@@ -22,4 +22,4 @@ pnpm run check
 
 - Run `pnpm run build` when package exports, TypeScript config, or emitted declarations could change.
 - Run `pnpm run format:check` when Markdown, TypeScript, JSON, or config formatting changed.
-- Run targeted tests first while iterating, then run `pnpm run check` before final handoff.
+- Run targeted tests while iterating for faster feedback.

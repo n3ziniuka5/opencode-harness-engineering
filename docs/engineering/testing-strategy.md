@@ -2,11 +2,11 @@
 
 ## Entry Points First
 
-Target application entrypoints, not internals. For this package, the main entrypoints are the package exports, default OpenCode plugin module, `server` hook, config-registered agents, and config-registered command. Tests that drive these surfaces verify real behavior and survive internal refactors.
+Target application entrypoints, not internals. For this package, the main entrypoints are the package exports, default OpenCode plugin module, `server` hooks, and config-registered agents and commands. Tests that drive these surfaces verify real behavior and survive internal refactors.
 
 ## Coverage Selection
 
-Inspect relevant existing tests first and identify the files/cases and observable behavior they protect. Run existing coverage unchanged when sufficient. When coverage must change, prefer extending a suitable existing test if the scenario remains cohesive; otherwise add a focused test. Avoid duplicate coverage, not separate test cases as such. Do not append unrelated scenarios or assertions to a broad test merely to avoid a separate case, or add tests simply because a file, config value, or implementation detail changed.
+Identify existing tests and the observable behavior they protect. Reuse sufficient coverage. Extend a suitable test when the scenario stays cohesive; otherwise add a focused case. Avoid duplicate checks and tests justified only by an implementation change.
 
 ## Bug Verification
 
@@ -16,8 +16,9 @@ If the available harness cannot supply meaningful automated reproduction, docume
 
 ## Current Test Scope
 
-- `test/plugin.test.ts` verifies the plugin id, server export, absence of bundled tools, GPT-6 model and effort assignments, absence of unsupported sampling keys, `explore` registration, retrieval-only boundary, worktree-bounded and non-Git guidance sentinels, recursive search-root sentinels across preferred tools and Bash fallbacks, self-identified sibling and exact external/cache target exceptions, `ask`, `brainstorm`, and `draft` caller-owned reasoning and skill-priority sentinels, colors, permissions, native `plan` disablement, unconditional `default_agent: "draft"` behavior, global `subagent_depth` default and explicit-value preservation (including `0`), partial native `build` color override behavior, and direct overriding of existing bundled agent entries.
+- `test/plugin.test.ts` covers the server export, no bundled tools, agent registration and permissions, model settings, config defaults and overrides, and prompt boundaries for retrieval scope, caller-owned reasoning, and skill priority.
 - `test/init-harness-engineering-command.test.ts` verifies slash-command registration, stable prompt sentinels, and preservation of user-defined command config.
+- `test/docs-cleanup-command.test.ts` exercises registration, preservation of a local override, argument normalization, and rejection before model dispatch through the plugin hooks. Use live OpenCode with disposable Git fixtures to check prompt-driven behavior: compare the cleanup delta to the initial worktree, verify the index and stack metadata are unchanged, and inspect the trace for `explore` retrieval before edits. Representative fixture results do not guarantee future model behavior.
 - `scripts/check-docs.ts` validates the repository documentation scaffold and acts as a docs guardrail through `pnpm run docs:check`.
 
 ## Unit Tests
@@ -32,7 +33,7 @@ Minimize mocking. Mocking whole classes, traits, or modules couples tests to imp
 
 Assert behavior, not implementation. Assert observable outputs such as package exports, OpenCode hook shape, tool output, metadata, command config, CLI output, emitted messages, or package API results. Avoid tests that primarily re-test framework or library guarantees; exercise those dependencies when verifying application-specific behavior or integration contracts. Do not assert on log lines, internal method calls, or private struct shapes unless the repo has a documented reason.
 
-Reject tautological tests: expected outcomes must come from an independently specified observable contract, not restate the implementation, derive expectations from the same code under test, or merely confirm an edit occurred. This applies to new assertions in existing tests as well as new cases or files. Config removal alone does not justify an absence-only regression assertion; an absence assertion is meaningful when absence is itself a required public output or config contract.
+Derive expected outcomes from the observable contract, independently of the implementation under test. An absence assertion is meaningful when the contract requires absence; a config removal alone does not justify one.
 
 For instruction-wording and documentation-only changes, review the instructions and run relevant existing checks rather than adding text-presence/absence assertions just to confirm the edit. Existing registration and prompt checks do not evaluate an agent's test-selection decisions: instruction review establishes coherent policy, not guaranteed future model behavior. Registration, permissions, config handling, and other executable contracts still need meaningful behavioral verification even when adjacent to prompts.
 

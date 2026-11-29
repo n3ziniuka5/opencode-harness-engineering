@@ -10,11 +10,11 @@ The package is an OpenCode server plugin bundle published to npm as `@n3ziniuka5
 
 ## Agent Boundary
 
-Bundled agent prompts and static config live under `src/agents/` when they are too large for the entrypoint. `src/agents/explore.ts` owns the `explore` description, prompt, GPT-6 model, variant, mode, and read-only permissions. `src/agents/ask.ts` owns the `ask` answer prompt and edit-denying primary-agent config, including its `accent` color. `src/agents/brainstorm.ts` owns the `brainstorm` ideation prompt and edit-denying primary-agent config, including its `success` color. `src/agents/draft.ts` owns the `draft` prompt, GPT-6 model, variant, `primary` color, mode, and planning permissions. `src/index.ts` owns disabling native `plan`, forcing `default_agent: "draft"`, and preserving native `build` config while forcing `color: "secondary"`. `src/agents/discovery.ts` owns the shared GPT-6 discovery prompt section, including skill-priority and transparency guidance.
+Each module under `src/agents/` owns its agent's prompt and static config. `src/agents/discovery.ts` owns the shared guidance for delegation and skill priority. `src/index.ts` owns registration, defaults, and native agent overrides; see the [agent contract](api-contracts.md#agent-contract).
 
 ## Command Boundary
 
-Bundled command prompts and static config live under `src/commands/` when they are too large for the entrypoint. `src/commands/init-harness-engineering.ts` owns the slash-command template and description.
+Bundled command prompts and config live under `src/commands/`. The `/docs-cleanup` module owns mode normalization in `command.execute.before`, while `src/index.ts` wires the hook and preserves local command overrides. Git discovery and editing happen through OpenCode's permissioned tools at invocation time; the plugin hook does not inspect or edit the worktree.
 
 ## Tool Boundary
 

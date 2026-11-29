@@ -6,7 +6,7 @@ Maintains the package, reviews changes, and keeps the OpenCode plugin contract s
 
 ## OpenCode User
 
-Loads the plugin in OpenCode and expects the bundled `explore`, `ask`, `brainstorm`, and `draft` agents plus `/init-harness-engineering` command to be discoverable and safe to run in target repositories. Expects native `plan` to be disabled while the plugin is loaded.
+Expects the [bundled agents and commands](../features/opencode-plugin/index.md) to be discoverable and safe to use in target repositories, with native `plan` disabled while the plugin is loaded.
 
 ## Plan Reviewer
 

@@ -29,4 +29,4 @@ Do not create or update docs for:
 
 ## Current Plugin
 
-Plugin id `n3ziniuka5.opencode-harness-engineering` exports an OpenCode server plugin from `src/index.ts`, registers the `explore`, `ask`, `brainstorm`, and `draft` agents from `src/agents/`, disables OpenCode's native `plan` agent, and registers `/init-harness-engineering` from `src/commands/init-harness-engineering.ts`.
+Plugin id `n3ziniuka5.opencode-harness-engineering` exports an OpenCode server plugin from `src/index.ts`, bundles agents from `src/agents/` and slash commands from `src/commands/`, and disables OpenCode's native `plan` agent. See [OpenCode plugin features](docs/features/opencode-plugin/index.md).
