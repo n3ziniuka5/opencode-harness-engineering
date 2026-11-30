@@ -13,3 +13,4 @@ This directory records durable behavior for the current OpenCode plugin bundle.
 | [`init-harness-engineering-command.md`](init-harness-engineering-command.md) | Behavior and contract for `/init-harness-engineering`. | You are changing documentation scaffold requirements or command registration. |
 | [`deslop-docs-command.md`](deslop-docs-command.md) | Scope, stack-base resolution, and editing behavior for `/deslop-docs`. | You are cleaning up documentation or changing the command. |
 | [`deslop-tests-command.md`](deslop-tests-command.md) | Scope, coverage rules, and validation for `/deslop-tests`. | You are consolidating tests or changing the command. |
+| [`deslop-complexity-command.md`](deslop-complexity-command.md) | Scope, refactor boundaries, and validation for `/deslop-complexity`. | You are simplifying implementation or changing the command. |

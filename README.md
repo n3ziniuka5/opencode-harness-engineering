@@ -1,6 +1,6 @@
 # OpenCode Agents for Harness Engineering
 
-This OpenCode server plugin adds agents for exploring, answering questions, brainstorming, and drafting implementation plans. It also provides commands to set up and compact repository documentation and consolidate test coverage.
+This OpenCode server plugin adds agents for exploring, answering questions, brainstorming, and drafting implementation plans. It also provides commands to set up and compact repository documentation, consolidate test coverage, and simplify implementation code.
 
 ## What It Adds
 
@@ -71,6 +71,10 @@ Run `/deslop-docs` inside a Git worktree to tighten authored docs across text fo
 ### Consolidate test coverage
 
 Run `/deslop-tests` inside a Git worktree to remove low-value cases and consolidate redundant tests while preserving distinct application behavior. It uses the same Git modes and background execution as `/deslop-docs`. In a diff mode it starts with changed tests and may edit an unchanged case when it directly overlaps a changed case. See the [command reference](docs/features/opencode-plugin/deslop-tests-command.md) for scope and validation.
+
+### Simplify implementation code
+
+Run `/deslop-complexity` inside a Git worktree to simplify code without changing behavior or public contracts. It shares the Git modes and background execution of `/deslop-docs` and leaves edits unstaged. In `uncommitted` and `branch`, it can also edit unchanged files needed to refactor changed code. See the [command reference](docs/features/opencode-plugin/deslop-complexity-command.md) for scope and validation.
 
 Same-name entries in `commands` or local command Markdown override the bundled slash commands.
 
