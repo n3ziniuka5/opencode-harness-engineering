@@ -22,6 +22,6 @@ The command removes assertions that protect no independent behavior, such as tau
 
 Read-only `explore` retrieves worktree facts, repository rules, and coverage evidence. `build` chooses scope, edits authored tests and necessary test-only support, and validates the result. Set `experimental.subagent_depth` to at least `2` when launching from a main session so the `build` child can delegate to `explore`. The command stops if delegation is unavailable or scope cannot be verified. Existing OpenCode permissions apply; Git scope and editing rules are prompt instructions. Same-name JSON or Markdown commands override the bundled executor.
 
-Review the unstaged cleanup delta before staging. The report names the selected mode, any resolved base and its source, edited paths, where removed coverage survives or why it was unnecessary, skips or blockers, and validation results.
+Review the unstaged cleanup delta before staging. The report follows the [shared cleanup reporting requirements](deslop-docs-command.md#permissions-and-review). For each consolidation, it identifies the surviving check or explains why the removed case protected no separate behavior. It covers the affected suite and project-required checks, including failures, unavailable checks, and what remains unverified.
 
-Source of truth: [`src/commands/deslop-tests.ts`](../../../src/commands/deslop-tests.ts) and [`src/commands/cleanup.ts`](../../../src/commands/cleanup.ts).
+Source of truth: [`src/commands/deslop-tests.ts`](../../../src/commands/deslop-tests.ts) and [`src/commands/deslop.ts`](../../../src/commands/deslop.ts).

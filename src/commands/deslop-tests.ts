@@ -3,7 +3,8 @@ import {
   type CleanupSession,
   cleanupGitScopeSection,
   createCleanupCommand,
-} from "./cleanup.js";
+  DESLOP_CLEANUP_SUMMARY,
+} from "./deslop.js";
 import type { CommandDefinition } from "./session.js";
 
 export const DESLOP_TESTS_COMMAND_NAME = "deslop-tests";
@@ -48,7 +49,9 @@ ${cleanupGitScopeSection({
 1. Read applicable repository and local instructions before editing. Ask what observable application regression each case would catch. Remove tautologies, expectations computed by the same logic under test, mirrors of private implementation, framework- or library-only guarantees, and assertions that merely confirm an edit or contribute to a test count without covering an independent contract. Treat an absence assertion as a sign to look for an independent requirement: proving that removed text, a config key, or a private symbol is gone usually adds no value. Keep absence checks when the public contract requires it, such as rejected input producing no side effects. Keep application-specific outcomes and wiring checks even when they exercise a framework. Derive expectations independently from the public behavior.
 2. Consolidate repeated scenarios when the surviving case can carry their meaningful assertions together. For example, call a function once and check the meaningful fields of its returned struct in that scenario. Do not merge unrelated behavior into a broad test. Keep the smallest useful set of real-dependency scenarios (Testcontainers or equivalent), emphasizing a representative happy path. Retain distinct high-risk failures and known regressions with useful guarantees. Move edge coverage to a cheaper layer only if it preserves the relevant guarantee. Preserve isolation, required gates, and the coverage those gates rely on. Do not add cases to exhaust an edge-case matrix or remove a failing test merely to get a passing run.
 3. Before editing, capture each target's initial worktree content, including new files and unchanged overlap targets. Skip files changed since inspection. Edit in bounded batches with normal edit tools. Never stage, reset, commit, modify stack metadata, or overwrite unrelated work.
-4. Review the cleanup delta against the initial worktree, including untracked files and unchanged overlap targets. Run the affected suite and project-required checks with approved tooling. Report unavailable infrastructure or failed checks and what remains unverified. Report the selected mode, base ref and source if used, edited paths, notable skips or blockers, unreviewed remainder, and validation results. For each consolidation, identify the surviving check or explain why the removed case protected no separate behavior. Report no-op runs explicitly.`;
+4. Review the cleanup delta against the initial worktree, including untracked files and unchanged overlap targets. Run the affected suite and project-required checks with approved tooling. Report unavailable infrastructure or failed checks and what remains unverified. For each consolidation, identify the surviving check or explain why the removed case protected no separate behavior.
+
+${DESLOP_CLEANUP_SUMMARY}`;
 
 export const DESLOP_TESTS_COMMAND_CONFIG = {
   description: DESLOP_TESTS_COMMAND_DESCRIPTION,
