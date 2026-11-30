@@ -1,11 +1,9 @@
 import { discoverySection } from "../agents/discovery.js";
 import {
-  type CleanupSession,
+  type CleanupPassDefinition,
   cleanupGitScopeSection,
-  createCleanupCommand,
   DESLOP_CLEANUP_SUMMARY,
 } from "./deslop.js";
-import type { CommandDefinition } from "./session.js";
 
 export const DESLOP_TESTS_COMMAND_NAME = "deslop-tests";
 
@@ -16,7 +14,7 @@ const MODE_LINE = "Tests cleanup mode: ";
 
 export const DESLOP_TESTS_COMMAND_TEMPLATE = `You are running /deslop-tests as build in a background child session. Remove low-value tests and consolidate redundant coverage while preserving independently specified application behavior. Leave edits unstaged.
 
-Proceed only if this command message ends with a normalized mode line supplied by the plugin: ${MODE_LINE}followed by exactly auto, uncommitted, branch, or full. If the line is missing or invalid, stop without using tools or editing and tell the user to invoke the bundled command. Do not infer a mode from other text or attachments.
+Proceed only if this command message ends with a normalized mode line supplied by the plugin: ${MODE_LINE}followed by exactly uncommitted, branch, or full. If the line is missing or invalid, stop without using tools or editing and tell the user to invoke the bundled command. Do not infer a mode from other text or attachments.
 
 ${discoverySection({
   outputNoun: "test cleanup",
@@ -29,7 +27,7 @@ ${discoverySection({
 - Ask explore for the Git worktree root, symbolic HEAD (or detached state), current commit (or unborn state), and initial status from the session directory. In parallel when the worktree is known, ask for applicable repository-wide instructions. Request Git facts and cited paths or line ranges, not a mode recommendation. Outside a Git worktree, report that Git is required and make no edits.
 - If base lookup is needed, obtain the absolute shared Git directory first. Give explore the exact paths of the two metadata files below and retrieve their records in parallel. Follow up for the precise refs and commit comparisons needed to verify the base.
 - After choosing scope, ask explore in focused batches for the test runner, conventions and validation gates; candidate paths, hunks and local rules; observable behavior contracts and nearby coverage; and costly setup or dependency boundaries. Parallelize independent retrieval. Request paths, excerpts or line ranges and limitations, not a cleanup verdict. Screen paths for safety and sensitivity before requesting contents or patches.
-- As build, resolve conflicting evidence and own mode selection, coverage judgments, edits, and validation. Read the cited sources and verify targets' current state. Stop without edits if overall scope cannot be verified. Skip individual targets whose identity, rules, or coverage cannot be established. Shared discovery guidance does not authorize edits elsewhere; report out-of-scope issues.
+- As build, resolve conflicting evidence and own scope verification, coverage judgments, edits, and validation. Read the cited sources and verify targets' current state. Stop without edits if overall scope cannot be verified. Skip individual targets whose identity, rules, or coverage cannot be established. Shared discovery guidance does not authorize edits elsewhere; report out-of-scope issues.
 
 ${cleanupGitScopeSection({
   fullEligibility: "Eligible tests may be reviewed throughout the worktree.",
@@ -59,10 +57,8 @@ export const DESLOP_TESTS_COMMAND_CONFIG = {
   agent: "build",
 } as const;
 
-export function deslopTestsCommand(session: CleanupSession): CommandDefinition {
-  return createCleanupCommand(session, {
-    name: DESLOP_TESTS_COMMAND_NAME,
-    ...DESLOP_TESTS_COMMAND_CONFIG,
-    modeLinePrefix: MODE_LINE,
-  });
-}
+export const deslopTestsPass = {
+  name: DESLOP_TESTS_COMMAND_NAME,
+  ...DESLOP_TESTS_COMMAND_CONFIG,
+  modeLinePrefix: MODE_LINE,
+} satisfies CleanupPassDefinition;

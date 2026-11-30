@@ -18,21 +18,28 @@ If the available harness cannot supply meaningful automated reproduction, docume
 
 - `test/plugin.test.ts` covers the v2 export, default nomination, native-agent handling, replay isolation, preferred models, permissions, and prompt boundaries.
 - The command tests invoke registered executors and record session calls. They cover literal arguments, the cleanup commands' mode protocol and usage errors, child routing and creation failures, attachments, and delivery.
+- The cleanup tests use disposable Git repositories to check scope selection and permission resources. They drive child settlement through the registered executor and read the progress RPC to verify pass order, the shared mode, and stop conditions.
 - `scripts/check-docs.ts` validates the repository documentation scaffold and acts as a docs guardrail through `pnpm run docs:check`.
 
 ## Host Compatibility
 
 Use the published `@opencode/cli@2.4.2` in a disposable project with isolated XDG directories. After the host has loaded the plugin, check `opencode plugin list`, `opencode api agent.list`, and `opencode api command.list` against the built checkout and the installed `npm pack` artifact. Check config precedence separately with `default_agent`, agent field and permission overrides, `experimental.subagent_depth: 0`, and same-name JSON and Markdown commands.
 
-For dispatch, use an observer plugin with `ctx.session.hook("prompt", …)` that records the input and throws before admission. Post command arguments to `/api/session/:sessionID/command` and check the observer, usage error, and persisted agent/model routing. For cleanup, check that the prompt goes to a linked `build` child, the parent keeps its selection, and invalid arguments create no children. The intercepted call does not verify delivery of a completed child's report.
+For dispatch, use an observer plugin with `ctx.session.hook("prompt", …)` that records the input and throws before admission. Post command arguments to `/api/session/:sessionID/command` and check the observer, usage error, and persisted agent/model routing. Check that cleanup routes to a linked `build` child with the parent's model and location, retains attachments and delivery, and leaves the parent's selection intact. Invalid arguments should create no child. The intercepted call does not verify delivery of a completed child's report.
 
-On v2.4.2, the built checkout and installed package registered the stable ID and all bundled commands, including `/deslop-complexity`. The observer confirmed that cleanup prompts reached `build` children with the parent's model and location and retained attachments and delivery. Invalid arguments created no child. Same-name JSON and Markdown overrides used OpenCode's templates and bypassed bundled validation.
+Use an observer that allows prompt admission when checking settlement. In a disposable session, test an idle-parent permission ask, allow, reject, and deny; verify no Git process or child starts before approval. Then confirm `session.wait` followed by `session.get` reports a recorded idle outcome after fast success and interruption.
+
+The server fixtures do not cover terminal rendering or model adherence. Run the terminal client against a local provider with controlled completion markers. Use both `/deslop` and a standalone pass with the built checkout and the packaged plugin. Check that the sidebar switches with the active session and shows one spinner, ordered checkmarks, and blocked, cancelled, and skipped labels.
 
 Earlier v2 checks also verified cleanup session permission inheritance, literal init text, four bundled agents, `draft` first, `plan` absent, native `build` fields, and local overrides for the default agent, agent fields and permissions, and delegation depth `0`.
 
 ## Prompt Behavior
 
 For prompt-driven cleanup checks, use disposable Git fixtures: compare the delta to the initial worktree, verify the index and stack metadata are unchanged, and inspect the trace for `explore` retrieval before edits. The dispatch smoke does not test model availability or behavior.
+
+Use a clean feature branch matching `main` to verify that `/deslop` selects `branch`, reports empty scopes without edits, and delivers native reports to the parent. Include a standalone `/deslop-docs` run on the same fixture.
+
+In a `gh-stack` fixture with an advanced parent tip, have the tests pass leave an unstaged edit. Verify that complexity retains `branch` and uses the direct diff against the parent tip. Interrupt a later pass and check that earlier successes and unstaged edits remain.
 
 For test cleanup, include a changed case and a directly overlapping unchanged case, an independent application invariant, and an unrelated low-value case. Verify the diff modes only reach the affected coverage, including differences from an advanced parent tip in `branch`. Check that `full` reaches the unrelated case, a repeat of `full` adds no churn, and dirty source-only automatic selection does nothing. Include blocked delegation and unresolved required base cases. Use a representative real-dependency scenario to check that consolidation preserves meaningful wiring and outcomes without requiring a new dependency in this plugin.
 

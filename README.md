@@ -1,6 +1,6 @@
 # OpenCode Agents for Harness Engineering
 
-This OpenCode server plugin adds agents for exploring, answering questions, brainstorming, and drafting implementation plans. It also provides commands to set up and compact repository documentation, consolidate test coverage, and simplify implementation code.
+This OpenCode plugin adds agents for exploring, answering questions, brainstorming, and drafting implementation plans. It also provides commands to set up and compact repository documentation, consolidate test coverage, and simplify implementation code.
 
 ## What It Adds
 
@@ -64,19 +64,15 @@ Run `/init-harness-engineering` in the target repository to have the session age
 
 Keep the documentation under the repository's `docs/` directory. You can customize its structure and style as long as agents have a way to find the context they need, such as through `index.md` files.
 
-### Compact existing documentation
+### Run all cleanup passes
 
-Run `/deslop-docs` inside a Git worktree to tighten authored docs across text formats. Choose `uncommitted` for local changes, `branch` for changes against the branch's base tip, or `full` for the whole worktree. With no argument, the command chooses a scope from the worktree state. Cleanup runs in a background `build` session using your selected model and leaves edits unstaged. See the [command reference](docs/features/opencode-plugin/deslop-docs-command.md) for scope and permissions.
+Run `/deslop [uncommitted|branch|full]` in a Git worktree to clean up tests, implementation, and docs in that order. The terminal's right sidebar shows progress. Review the unstaged edits and child reports when the run finishes. See the [`/deslop` reference](docs/features/opencode-plugin/deslop-command.md) for mode selection, permissions, and cancellation.
 
-### Consolidate test coverage
+You can also run one pass on its own:
 
-Run `/deslop-tests` inside a Git worktree to remove low-value cases and consolidate redundant tests while preserving distinct application behavior. It uses the same Git modes and background execution as `/deslop-docs`. In a diff mode it starts with changed tests and may edit an unchanged case when it directly overlaps a changed case. See the [command reference](docs/features/opencode-plugin/deslop-tests-command.md) for scope and validation.
-
-### Simplify implementation code
-
-Run `/deslop-complexity` inside a Git worktree to simplify code without changing behavior or public contracts. It shares the Git modes and background execution of `/deslop-docs` and leaves edits unstaged. In `uncommitted` and `branch`, it can also edit unchanged files needed to refactor changed code. See the [command reference](docs/features/opencode-plugin/deslop-complexity-command.md) for scope and validation.
-
-Same-name entries in `commands` or local command Markdown override the bundled slash commands.
+- [`/deslop-tests`](docs/features/opencode-plugin/deslop-tests-command.md) consolidates test coverage while preserving distinct application behavior.
+- [`/deslop-complexity`](docs/features/opencode-plugin/deslop-complexity-command.md) simplifies implementation while preserving observable behavior and external contracts.
+- [`/deslop-docs`](docs/features/opencode-plugin/deslop-docs-command.md) consolidates authored documentation and prunes redundant content.
 
 ### Configure subagent depth
 

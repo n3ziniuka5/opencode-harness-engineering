@@ -6,6 +6,8 @@ The plugin uses the Promise SDK published as `@opencode/plugin@2.4.2`. See the [
 
 OpenCode v2.4.2 resolves `exports["./server"]` before the root export when loading a package directory. Local entries under `plugins` point to a built directory such as `./`; bare `.` is interpreted as a package spec. See the [local setup instructions](../../README.md#developing-this-repository).
 
+The [terminal loader](https://github.com/anomalyco/opencode/blob/v2.4.2/packages/tui/src/plugin/context.tsx) discovers `./tui` from the server plugin inventory. The [TUI slot API](https://opencode.ai/docs/build/plugins/cli/#slots) provides a reactive session ID for `sidebar.content`; [RPC events](https://opencode.ai/docs/build/plugins/rpc/#subscribe) are live-only, so a client reads a snapshot on connection and invalidation.
+
 ## Transform precedence
 
 The [plugin supervisor](https://github.com/anomalyco/opencode/blob/v2.4.2/packages/core/src/plugin/supervisor.ts) and [internal plugin ordering](https://github.com/anomalyco/opencode/blob/v2.4.2/packages/core/src/plugin/internal.ts) put external transforms after native agents and commands, but before config-backed transforms. `agent.update` creates a missing agent from host defaults. `command.add` replaces a definition of the same name. The host owns the transform lifecycle and has no public root config mutation hook.
@@ -15,3 +17,5 @@ The first entry returned by the agent inventory is the effective default. OpenCo
 ## Command execution
 
 The [command definition](https://github.com/anomalyco/opencode/blob/v2.4.2/packages/plugin/src/promise/command.ts) receives raw text and attachments in `prompt`, plus `sessionID` and `delivery`. The executor submits prepared input with `ctx.session.prompt`. Use `ctx.session.switchAgent` when a command should persistently change the session agent. See the [package contracts](../architecture/api-contracts.md#command-contract) for bundled dispatch behavior.
+
+On v2.4.2 a session can go idle before background subagents report back. Cleanup uses the SDK's [idle hook](https://github.com/anomalyco/opencode/blob/v2.4.2/packages/plugin/src/promise/session.ts) to wait for owned passes' direct delegates, allowing native reports to resume the same drain.

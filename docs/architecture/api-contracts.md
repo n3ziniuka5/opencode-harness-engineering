@@ -4,7 +4,7 @@
 
 Source of truth: `package.json`.
 
-The package name is `@n3ziniuka5/opencode-harness-engineering`. It is ESM (`type: module`) and exposes TypeScript declarations plus JavaScript output from `dist/`. The public exports are `.` and `./server`, both resolving to `dist/index.js` with declarations at `dist/index.d.ts`. The package publishes publicly to npm with `publishConfig.access: "public"`.
+The package name is `@n3ziniuka5/opencode-harness-engineering`. It is ESM (`type: module`). Both `.` and `./server` resolve to `dist/index.js` with declarations at `dist/index.d.ts`. `main` points to the same server module for loaders that use it as a fallback. `./tui` resolves to `dist/tui.jsx` and `dist/tui.d.ts`. See the [OpenCode loader reference](../references/opencode-plugin-reference.md#sdk-and-host) for host resolution and terminal discovery.
 
 ## OpenCode Plugin Contract
 
@@ -34,11 +34,17 @@ Source of truth: `src/commands/` and the [command feature docs](../features/open
 
 `/init-harness-engineering` inserts raw user focus literally at `$ARGUMENTS` and inherits the session agent and model.
 
-`/deslop-docs`, `/deslop-tests`, and `/deslop-complexity` trim arguments and accept `uncommitted`, `branch`, `full`, or blank input (normalized to `auto`). Invalid input, including explicit `auto`, yields `Usage: /<command> [uncommitted|branch|full]` before any session calls.
+The cleanup executors trim input and validate it against the [shared mode rules](../features/opencode-plugin/deslop-command.md#select-a-scope). Invalid input yields `Usage: /<command> [uncommitted|branch|full]` before any session calls.
 
-On valid input, the executor creates a linked `build` child with the parent's selected model and submits the template with one normalized final mode line (`Complexity cleanup mode: <mode>` for `/deslop-complexity`). It forwards attachments and delivery without evaluating shell syntax. The parent keeps its agent, model, and conversation. OpenCode delivers the child's report, which follows shared [cleanup reporting requirements](../features/opencode-plugin/deslop-docs-command.md#permissions-and-review).
+Once the scope is resolved, the executor admits the first child prompt before returning. The child uses the parent's model; the executor forwards attachments and delivery and ends the prompt with a concrete mode line. Before advancing `/deslop`, the runner waits for the child, then checks the recorded outcome and the last assistant message. Both must indicate success: the message must end with the plain-text marker `Deslop result: completed`.
 
-Both package entrypoints export the `DESLOP_DOCS_COMMAND_*`, `DESLOP_TESTS_COMMAND_*`, and `DESLOP_COMPLEXITY_COMMAND_*` name, description, template, and config constants. The old `DOCS_CLEANUP_COMMAND_*` and `TESTS_CLEANUP_COMMAND_*` export names remain aliases; they do not register additional slash commands.
+Both server entrypoints export the `DESLOP_DOCS_COMMAND_*`, `DESLOP_TESTS_COMMAND_*`, and `DESLOP_COMPLEXITY_COMMAND_*` name, description, template, and config constants. The old `DOCS_CLEANUP_COMMAND_*` and `TESTS_CLEANUP_COMMAND_*` export names remain aliases; they do not register additional slash commands.
+
+## Deslop Progress RPC
+
+Source of truth: [`src/deslop-progress-rpc.ts`](../../src/deslop-progress-rpc.ts).
+
+`n3ziniuka5.opencode-harness-engineering.deslop` is scoped to the OpenCode location. `getProgress({ sessionID })` returns `{ snapshot: null }` when there is no recorded run, or `{ snapshot: { sessionID, command, scope, passes } }` for the latest run. `scope` has status `resolving`, `resolved` with its mode, or `blocked` with a reason. The ordered `passes` carry command names and status (`pending`, `running`, `succeeded`, `failed`, `cancelled`, or `skipped`). Reasons are fixed codes. The live `changed` event carries only `{ sessionID }` and tells clients to read the current snapshot.
 
 ## Local Development Config Contract
 
