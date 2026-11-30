@@ -32,12 +32,12 @@ See `docs/architecture/index.md` for detailed boundaries, dependency rules, API 
 - `src/index.ts`: plugin entrypoint, transform registration, and exports.
 - `src/agents/ask.ts`: `ask` primary answer agent prompt, model, permissions, and OpenCode agent config.
 - `src/agents/brainstorm.ts`: `brainstorm` primary ideation agent prompt, model, permissions, and OpenCode agent config.
-- `src/agents/discovery.ts`: shared discovery prompt section used by `ask`, `brainstorm`, `build`, `draft`, and both cleanup commands.
+- `src/agents/discovery.ts`: shared discovery prompt section used by `ask`, `brainstorm`, `build`, `draft`, and the cleanup commands.
 - `src/agents/explore.ts`: `explore` subagent prompt, model, read-only permissions, and OpenCode agent config.
 - `src/agents/draft.ts`: `draft` agent prompt and OpenCode agent config.
 - `src/commands/init-harness-engineering.ts`: scaffold prompt and literal argument handling.
 - `src/commands/deslop.ts`: shared cleanup dispatch, Git scoping, and final report instructions.
-- `src/commands/deslop-docs.ts` and `src/commands/deslop-tests.ts`: domain-specific inventory, editing, and validation prompts.
+- `src/commands/deslop-docs.ts`, `src/commands/deslop-tests.ts`, and `src/commands/deslop-complexity.ts`: domain-specific inventory, editing, and validation prompts.
 - `test/`: executable plugin contract tests.
 - `scripts/`: repository guardrails that agents and CI can run.
 - `docs/`: durable project knowledge and harness-engineering operating docs.
@@ -54,7 +54,7 @@ See the [agent feature docs](docs/features/opencode-plugin/index.md) and [securi
 ## Bundled Commands
 
 - `/init-harness-engineering` asks the active agent to create or update the Markdown documentation scaffold.
-- `/deslop-docs` compacts authored documentation; `/deslop-tests` removes low-value tests and consolidates redundant coverage. Both validate the mode before opening a background `build` child that uses `explore` to discover Git scope and applicable guidance. Discovery, scope selection, and editing are prompt-driven.
+- `/deslop-docs` compacts authored documentation, `/deslop-tests` consolidates test coverage, and `/deslop-complexity` simplifies implementation while preserving behavior. Each validates the mode before opening a background `build` child that uses `explore` to discover Git scope and applicable guidance. Discovery, scope selection, and editing are prompt-driven.
 
 ## Growth Path
 

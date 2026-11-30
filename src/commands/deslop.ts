@@ -69,8 +69,6 @@ export function cleanupGitScopeSection({
   fullEligibility: string;
   emptySelection: string;
 }): string {
-  const domainNoun = emptySelection === "document selection" ? "docs" : "tests";
-
   return `## Choose the Git scope
 
 Run Git retrieval without optional locks, starting from the session directory, then use the current worktree root for inventories and paths. Support subdirectory invocations and linked worktrees. Never traverse into sibling worktrees, submodules, or symlink targets. Use NUL-delimited Git inventories, preserving or safely encoding each literal path, including rename pairs. Pass names as literal arguments, never interpolate them as shell syntax.
@@ -78,7 +76,7 @@ Run Git retrieval without optional locks, starting from the session directory, t
 - **uncommitted:** Compare the effective worktree to HEAD, including staged and unstaged changes and non-ignored untracked paths. Keep the index, worktree, and untracked state distinct. If HEAD is unborn, use the empty tree as the baseline; indexed additions and non-ignored untracked paths count as uncommitted.
 - **branch:** Require a named current branch and a verified base tip, but not a common ancestor. Compare the pinned base tip directly to the effective worktree, including branch commits and local changes. This is not a PR merge-base diff: it can show changes made on the parent after divergence. Never restore base text or otherwise undo the branch's work as part of cleanup.
 - **full:** Consider all tracked and non-ignored untracked files in the current worktree. No base lookup. ${fullEligibility}
-- **auto:** Use \`git --no-optional-locks status --porcelain=v1 -z --untracked-files=all --ignore-submodules=none\`. If any uncommitted changes exist, select uncommitted even if the changes are not ${domainNoun}. If clean, resolve the base and find the common ancestor of HEAD and its pinned tip. Select branch only if the HEAD tree differs from the common ancestor's tree and the direct diff from the base tip is nonempty. Otherwise select full (including when equal to or behind the base, or with no net tree change). If base resolution or the common ancestor cannot be established, stop and suggest explicit full.
+- **auto:** Use \`git --no-optional-locks status --porcelain=v1 -z --untracked-files=all --ignore-submodules=none\`. If any uncommitted changes exist, select uncommitted even if the changes yield no eligible candidates. If clean, resolve the base and find the common ancestor of HEAD and its pinned tip. Select branch only if the HEAD tree differs from the common ancestor's tree and the direct diff from the base tip is nonempty. Otherwise select full (including when equal to or behind the base, or with no net tree change). If base resolution or the common ancestor cannot be established, stop and suggest explicit full.
 
 Do not widen an explicit mode, an empty ${emptySelection}, or a failed inventory. A staged change canceled by the worktree may make status dirty but does not grant edit scope or trigger fallback.
 

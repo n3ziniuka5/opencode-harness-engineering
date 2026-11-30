@@ -7,6 +7,7 @@ import {
 import { discoverySection } from "./agents/discovery.js";
 import { DRAFT_AGENT_CONFIG, DRAFT_AGENT_NAME } from "./agents/draft.js";
 import { EXPLORE_AGENT_CONFIG, EXPLORE_AGENT_NAME } from "./agents/explore.js";
+import { deslopComplexityCommand } from "./commands/deslop-complexity.js";
 import { deslopDocsCommand } from "./commands/deslop-docs.js";
 import { deslopTestsCommand } from "./commands/deslop-tests.js";
 import { initHarnessEngineeringCommand } from "./commands/init-harness-engineering.js";
@@ -60,6 +61,7 @@ export default Plugin.define({
       editor.add(initHarnessEngineeringCommand(ctx.session));
       editor.add(deslopDocsCommand(ctx.session));
       editor.add(deslopTestsCommand(ctx.session));
+      editor.add(deslopComplexityCommand(ctx.session));
     });
   },
 });
@@ -91,6 +93,12 @@ export {
   PLAN_AGENT_DESCRIPTION,
   PLAN_AGENT_NAME,
 } from "./agents/draft.js";
+export {
+  DESLOP_COMPLEXITY_COMMAND_CONFIG,
+  DESLOP_COMPLEXITY_COMMAND_DESCRIPTION,
+  DESLOP_COMPLEXITY_COMMAND_NAME,
+  DESLOP_COMPLEXITY_COMMAND_TEMPLATE,
+} from "./commands/deslop-complexity.js";
 export {
   DESLOP_DOCS_COMMAND_CONFIG,
   DESLOP_DOCS_COMMAND_DESCRIPTION,
