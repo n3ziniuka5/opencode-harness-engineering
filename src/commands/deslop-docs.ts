@@ -3,7 +3,8 @@ import {
   type CleanupSession,
   cleanupGitScopeSection,
   createCleanupCommand,
-} from "./cleanup.js";
+  DESLOP_CLEANUP_SUMMARY,
+} from "./deslop.js";
 import type { CommandDefinition } from "./session.js";
 
 export const DESLOP_DOCS_COMMAND_NAME = "deslop-docs";
@@ -47,8 +48,10 @@ ${cleanupGitScopeSection({
 2. In diff modes map pre-edit hunks to current sections and start with surviving affected prose. Edit an unchanged region of the same document, even a distant one, when needed to complete that cleanup. For example, move changed prose into the section where it belongs, consolidate it with an existing section on the same topic, or update an affected table of contents or cross-reference. Limit those edits to what the cleanup needs. Leave unrelated prose and wholly unchanged documents alone. Newly added docs are eligible in full.
 3. Check canonical sources and the document's purpose before removing filler, stale temporary details, or duplication. Every edit needs a material reason. Keep the wording of retained direct instructions and concise statements of fact and rationale. Keep decisions and why, tradeoffs, non-obvious constraints, and necessary operational steps. Apply the same threshold on reruns.
 4. Within the editable scope, merge sections, rename headings, or remove redundant headings when it meaningfully improves the flow, makes information easier to find, or reduces repetition. Keep links and navigation working, including references to changed headings. Preserve files and required sections. Preserve frontmatter, tables, examples, and code blocks except for necessary navigation updates or narrow in-scope changes required by a local rule or verified correction.
-5. Apply confident changes using normal edit tools. If a file changed since inspection, skip it rather than editing against stale context. Never stage, reset, commit, overwrite unrelated work, or edit uncertain files. Use bounded batches and disclose any unreviewed remainder.
-6. Review only the cleanup delta against each file's initial worktree content, including untracked docs. Verify that affected links and anchors still work, and run relevant approved documentation checks if available. Report the selected mode, base ref and source if used, edited paths, notable skips or blockers, and validation results. Report when nothing was eligible or needed editing.`;
+5. Apply confident changes using normal edit tools. If a file changed since inspection, skip it rather than editing against stale context. Never stage, reset, commit, overwrite unrelated work, or edit uncertain files. Use bounded batches.
+6. Review only the cleanup delta against each file's initial worktree content, including untracked docs. Verify that affected links and anchors still work, and run relevant approved documentation checks if available.
+
+${DESLOP_CLEANUP_SUMMARY}`;
 
 export const DESLOP_DOCS_COMMAND_CONFIG = {
   description: DESLOP_DOCS_COMMAND_DESCRIPTION,

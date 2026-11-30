@@ -28,6 +28,8 @@ The command reports the resolved ref and where it came from. It compares directl
 
 The bundled command starts a background `build` child using the parent's selected model. The parent keeps its agent and model and receives the child's report. Cleanup requires read-only `explore` delegation and stops if it is unavailable. Set `experimental.subagent_depth` to at least `2` when launching from a main session. Existing tool permissions apply, including approval for exact metadata paths outside a linked worktree. A same-name JSON or Markdown command takes precedence and bypasses bundled mode validation.
 
-`explore` retrieves worktree facts and applicable guidance. `build` selects the scope, checks canonical sources and local guidance, edits, and reports edited paths, skips, and validation. Generated, vendored, legal, binary, secret-bearing, or machine-owned files are excluded. Scope and editing rules are prompt instructions, so review the cleanup delta; they are not a filesystem sandbox.
+`explore` retrieves worktree facts and applicable guidance. `build` selects the scope, checks canonical sources and local guidance, and edits. Generated, vendored, legal, binary, secret-bearing, or machine-owned files are excluded. The prompt sets scope and editing rules; tool permissions govern filesystem access.
 
-Source of truth: [`src/commands/deslop-docs.ts`](../../../src/commands/deslop-docs.ts) and [`src/commands/cleanup.ts`](../../../src/commands/cleanup.ts).
+`build` reviews the cleanup delta, verifies affected links and anchors, and runs relevant approved documentation checks if available. The report lists the mode if known, any base ref and its source, edits by file, checks run and their results, and notable skips, blockers, or unreviewed work. If no files changed, it explains whether cleanup was unnecessary or blocked.
+
+Source of truth: [`src/commands/deslop-docs.ts`](../../../src/commands/deslop-docs.ts) and [`src/commands/deslop.ts`](../../../src/commands/deslop.ts).

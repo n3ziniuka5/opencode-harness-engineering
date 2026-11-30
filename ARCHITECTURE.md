@@ -36,7 +36,7 @@ See `docs/architecture/index.md` for detailed boundaries, dependency rules, API 
 - `src/agents/explore.ts`: `explore` subagent prompt, model, read-only permissions, and OpenCode agent config.
 - `src/agents/draft.ts`: `draft` agent prompt and OpenCode agent config.
 - `src/commands/init-harness-engineering.ts`: scaffold prompt and literal argument handling.
-- `src/commands/cleanup.ts`: shared cleanup dispatch and Git scoping instructions.
+- `src/commands/deslop.ts`: shared cleanup dispatch, Git scoping, and final report instructions.
 - `src/commands/deslop-docs.ts` and `src/commands/deslop-tests.ts`: domain-specific inventory, editing, and validation prompts.
 - `test/`: executable plugin contract tests.
 - `scripts/`: repository guardrails that agents and CI can run.

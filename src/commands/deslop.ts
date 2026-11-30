@@ -4,6 +4,9 @@ import {
   submitCommandPrompt,
 } from "./session.js";
 
+export const DESLOP_CLEANUP_SUMMARY: string =
+  "In your final reply, briefly summarize the cleanup you actually performed. Name the selected mode, if known, and the base ref and its source if used. List the paths you edited and what changed, the checks you ran and their results, and any notable skips, blockers, or work left unreviewed. If you made no edits, say so and explain whether no cleanup was needed or you could not proceed. Do not present proposed edits or unrun checks as completed.";
+
 type CleanupMode = "auto" | "uncommitted" | "branch" | "full";
 export type CleanupSession = Pick<CommandSession, "get" | "create" | "prompt">;
 
