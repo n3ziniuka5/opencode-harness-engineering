@@ -2,7 +2,7 @@
 
 ## Runtime Dependencies
 
-- Runtime code imports `@opencode/plugin`, Node built-ins, and local source modules.
+- Server runtime code imports `@opencode/plugin`, Node built-ins, and local source modules. The TUI uses the host's OpenTUI and Solid runtime through optional peers.
 - Keep runtime dependencies minimal; adding a dependency changes package install risk and should be justified in docs or tests.
 - Plugin initialization must not require dev-only packages.
 
@@ -10,6 +10,7 @@
 
 - `src/index.ts` may import from `src/agents/` and `src/commands/`.
 - `src/agents/` and `src/commands/` should not import from `src/index.ts`.
+- Both entrypoints can import the shared progress RPC contract. `src/tui.tsx` does not import server code.
 - Future `src/tools/` modules may be imported by `src/index.ts` and should not depend on tests, scripts, or docs.
 - Tests may import public exports from `src/index.ts` and focused source modules when needed to verify package contracts.
 - Scripts may read repository files but should avoid importing runtime plugin modules unless the script is intentionally validating runtime exports.

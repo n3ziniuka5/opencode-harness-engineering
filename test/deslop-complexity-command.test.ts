@@ -9,9 +9,11 @@ import {
 } from "./plugin-fixture.js";
 
 describe("deslop-complexity command", () => {
-  it("dispatches blank input to a build child in automatic mode", async () => {
-    const { command, calls } = await setupPlugin();
-    await command("deslop-complexity").execute(invoke(""));
+  it("dispatches explicit uncommitted mode to a build child", async (t) => {
+    const fixture = await setupPlugin();
+    t.after(fixture.dispose);
+    const { command, calls } = fixture;
+    await command("deslop-complexity").execute(invoke("uncommitted"));
 
     assert.equal(calls.length, 3);
     const [parent, created, dispatched] = calls;
@@ -29,7 +31,7 @@ describe("deslop-complexity command", () => {
     assert.equal(dispatched.input.sessionID, childSessionID);
     assert.equal(
       dispatched.input.text.split("\n").at(-1),
-      "Complexity cleanup mode: auto",
+      "Complexity cleanup mode: uncommitted",
     );
   });
 

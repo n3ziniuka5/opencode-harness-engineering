@@ -2,11 +2,11 @@
 
 ## Package Boundary
 
-The package is an OpenCode server plugin bundle published to npm as `@n3ziniuka5/opencode-harness-engineering`. `package.json` exposes the built ESM entrypoint through both `.` and `./server`, with TypeScript declarations in `dist/index.d.ts`.
+The [package contract](api-contracts.md#npm-package-contract) exposes separate server and terminal entrypoints. The server can execute all commands without a terminal client.
 
 ## Runtime Boundary
 
-`src/index.ts` is the runtime entrypoint. Setup registers the bundled agent and command transforms and performs no filesystem, shell, network, or environment side effects.
+Server setup registers the bundled transforms, cleanup idle hook, and progress RPC without performing local I/O. The server owns run state; the terminal client reads progress through the [location-scoped RPC](api-contracts.md#deslop-progress-rpc).
 
 ## Agent Boundary
 
@@ -14,7 +14,7 @@ Each module under `src/agents/` owns its agent's prompt and static config. `src/
 
 ## Command Boundary
 
-Bundled command prompts and executors live under `src/commands/`. The cleanup commands share mode validation, background child creation through the session SDK, and Git scoping instructions. Each command owns its candidate inventory and editing rules. OpenCode resolves local overrides and handles prompt delivery and child reports. Git discovery and editing are prompt-driven through OpenCode's permissioned tools.
+Bundled command prompts and executors live under `src/commands/`. The server owns mode selection and child scheduling. Stack-base lookup, candidate inventory, and edits stay in the passes' permissioned tools. `src/commands/session.ts` isolates OpenCode's experimental idle and wait behavior. OpenCode resolves local overrides and owns child links, delivery, and reports.
 
 ## Tool Boundary
 

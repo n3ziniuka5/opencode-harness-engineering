@@ -22,7 +22,9 @@ The primary agents pre-approve `explore` delegation and ask for approval for oth
 
 On v2, the bundled executors receive raw arguments without shell expansion. Init inserts them as prompt text; cleanup rejects unsupported modes before creating a child or submitting a prompt. Same-name config or Markdown overrides use OpenCode's own command-template semantics, not these executors. On plugin `1.x`, the legacy host can expand inline shell syntax before the cleanup hook, so only pass trusted interactive input there.
 
-Cleanup uses existing `build` and `explore` permissions. OpenCode also carries the parent's session permissions into the cleanup child. The worktree scope and editorial rules are prompt instructions, not an access boundary.
+Cleanup uses existing `build` and `explore` permissions. Before automatic mode selection runs a Git query, the plugin asserts the literal shell resource and any needed external-directory resource using the `explore` rules and the invoking session's overrides. The queries run with bounded `execFile` calls, optional locks, fsmonitor, and lazy fetching disabled, and inherited Git overrides removed. As with ordinary `git status`, trust local Git configuration, which can register clean filters. No general approval is saved.
+
+OpenCode carries the parent's session permissions into the cleanup child. The passes' worktree scope and editorial rules are prompt instructions, not an access boundary.
 
 ## Dependency Review
 

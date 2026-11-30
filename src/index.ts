@@ -7,12 +7,23 @@ import {
 import { discoverySection } from "./agents/discovery.js";
 import { DRAFT_AGENT_CONFIG, DRAFT_AGENT_NAME } from "./agents/draft.js";
 import { EXPLORE_AGENT_CONFIG, EXPLORE_AGENT_NAME } from "./agents/explore.js";
-import { deslopComplexityCommand } from "./commands/deslop-complexity.js";
-import { deslopDocsCommand } from "./commands/deslop-docs.js";
-import { deslopTestsCommand } from "./commands/deslop-tests.js";
+import { deslopComplexityPass } from "./commands/deslop-complexity.js";
+import { deslopDocsPass } from "./commands/deslop-docs.js";
+import { createAutomaticCleanupMode } from "./commands/deslop-mode.js";
+import { createDeslopRunner } from "./commands/deslop-run.js";
+import { deslopTestsPass } from "./commands/deslop-tests.js";
+import {
+  createCleanupCommand,
+  DESLOP_COMMAND_DESCRIPTION,
+  DESLOP_COMMAND_NAME,
+} from "./commands/deslop.js";
 import { initHarnessEngineeringCommand } from "./commands/init-harness-engineering.js";
+import {
+  DeslopProgressRpc,
+  PLUGIN_ID,
+  type ProgressResponse,
+} from "./deslop-progress-rpc.js";
 
-const PLUGIN_ID = "n3ziniuka5.opencode-harness-engineering";
 const BUILD_COLOR: Agent.Color = "#3B82F6";
 const BUILD_INSTRUCTIONS = `${discoverySection({
   outputNoun: "implementation",
@@ -57,12 +68,49 @@ export default Plugin.define({
             : appendBuildInstructions(instructions);
       });
     });
-    await ctx.command.transform((editor) => {
-      editor.add(initHarnessEngineeringCommand(ctx.session));
-      editor.add(deslopDocsCommand(ctx.session));
-      editor.add(deslopTestsCommand(ctx.session));
-      editor.add(deslopComplexityCommand(ctx.session));
+    const passes = [
+      deslopTestsPass,
+      deslopComplexityPass,
+      deslopDocsPass,
+    ] as const;
+    const runner = createDeslopRunner(
+      ctx.session,
+      createAutomaticCleanupMode(ctx),
+      (sessionID) => progress.events.emit("changed", { sessionID }),
+    );
+    const progress = await ctx.rpc.register(DeslopProgressRpc, {
+      async getProgress(input): Promise<ProgressResponse> {
+        const { sessionID } = input as { sessionID: string };
+        return { snapshot: runner.getProgress(sessionID) };
+      },
     });
+    const idle = await ctx.session.hook("experimental.idle", runner.onIdle);
+    try {
+      await ctx.command.transform((editor) => {
+        editor.add(initHarnessEngineeringCommand(ctx.session));
+        for (const pass of passes)
+          editor.add(createCleanupCommand(runner, pass, [pass]));
+        editor.add(
+          createCleanupCommand(
+            runner,
+            {
+              name: DESLOP_COMMAND_NAME,
+              description: DESLOP_COMMAND_DESCRIPTION,
+            },
+            passes,
+          ),
+        );
+      });
+    } catch (error) {
+      await idle.dispose();
+      await progress.dispose();
+      throw error;
+    }
+    return async () => {
+      await runner.dispose();
+      await idle.dispose();
+      await progress.dispose();
+    };
   },
 });
 

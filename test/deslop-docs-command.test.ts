@@ -7,44 +7,39 @@ import {
   sessionModel,
   setupPlugin,
 } from "./plugin-fixture.js";
+import { gitFixture } from "./git-fixture.js";
 
 describe("deslop-docs command", () => {
-  for (const [args, mode] of [
-    ["", "auto"],
-    [" \t\n ", "auto"],
-    ["uncommitted", "uncommitted"],
-    [" \tfull \n", "full"],
-  ] as const) {
-    it(`dispatches ${JSON.stringify(args)} as ${mode} in a build child`, async () => {
-      const { command, calls } = await setupPlugin();
-      const cleanup = command("deslop-docs");
-      const input = invoke(args);
-      await cleanup.execute(input);
+  it("selects full mode for whitespace-only input on the clean default branch", async (t) => {
+    const fixture = await setupPlugin({ directory: gitFixture(t).root });
+    t.after(fixture.dispose);
+    const { command, calls } = fixture;
+    const input = invoke(" \t\n ");
+    await command("deslop-docs").execute(input);
 
-      assert.equal(calls.length, 3);
-      assert.deepEqual(calls[0], { type: "get", input: { sessionID } });
-      assert.deepEqual(calls[1], {
-        type: "create",
-        input: {
-          parentID: sessionID,
-          title: "/deslop-docs",
-          agent: "build",
-          model: sessionModel,
-        },
-      });
-      const dispatched = calls[2];
-      assert.ok(dispatched?.type === "prompt");
-      const { text, ...routing } = dispatched.input;
-      assert.equal(text.split("\n").at(-1), `Docs cleanup mode: ${mode}`);
-      assert.deepEqual(routing, {
-        files: input.prompt.files,
-        agents: input.prompt.agents,
-        skills: input.prompt.skills,
-        sessionID: childSessionID,
-        delivery: "queue",
-      });
+    assert.equal(calls.length, 3);
+    assert.deepEqual(calls[0], { type: "get", input: { sessionID } });
+    assert.deepEqual(calls[1], {
+      type: "create",
+      input: {
+        parentID: sessionID,
+        title: "/deslop-docs",
+        agent: "build",
+        model: sessionModel,
+      },
     });
-  }
+    const dispatched = calls[2];
+    assert.ok(dispatched?.type === "prompt");
+    const { text, ...routing } = dispatched.input;
+    assert.equal(text.split("\n").at(-1), "Docs cleanup mode: full");
+    assert.deepEqual(routing, {
+      files: input.prompt.files,
+      agents: input.prompt.agents,
+      skills: input.prompt.skills,
+      sessionID: childSessionID,
+      delivery: "queue",
+    });
+  });
 
   it("rejects invalid modes, refs, extra arguments, and shell-looking input without session calls", async () => {
     const { command, calls } = await setupPlugin();
@@ -66,7 +61,7 @@ describe("deslop-docs command", () => {
 
   it("does not submit a prompt if child creation fails", async () => {
     const error = new Error("child unavailable");
-    const { command, calls } = await setupPlugin(error);
+    const { command, calls } = await setupPlugin({ createError: error });
     await assert.rejects(command("deslop-docs").execute(invoke("full")), error);
     assert.deepEqual(
       calls.map(({ type }) => type),

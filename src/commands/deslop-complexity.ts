@@ -1,11 +1,9 @@
 import { discoverySection } from "../agents/discovery.js";
 import {
-  type CleanupSession,
+  type CleanupPassDefinition,
   cleanupGitScopeSection,
-  createCleanupCommand,
   DESLOP_CLEANUP_SUMMARY,
 } from "./deslop.js";
-import type { CommandDefinition } from "./session.js";
 
 export const DESLOP_COMPLEXITY_COMMAND_NAME = "deslop-complexity";
 
@@ -14,9 +12,9 @@ export const DESLOP_COMPLEXITY_COMMAND_DESCRIPTION =
 
 const MODE_LINE = "Complexity cleanup mode: ";
 
-export const DESLOP_COMPLEXITY_COMMAND_TEMPLATE = `You are running /deslop-complexity as build in a background child session. Simplify unnecessarily complex implementation while preserving behavior and public contracts. Leave edits unstaged for review.
+export const DESLOP_COMPLEXITY_COMMAND_TEMPLATE = `You are running /deslop-complexity as build in a background child session. Simplify unnecessarily complex implementation while preserving observable behavior and external contracts. Leave edits unstaged for review.
 
-Proceed only if this command message ends with a normalized mode line supplied by the plugin: ${MODE_LINE}followed by exactly auto, uncommitted, branch, or full. If the line is missing or invalid, stop before using any tools and tell the user to invoke the bundled command. Do not infer the mode from other text or attachments.
+Proceed only if this command message ends with a normalized mode line supplied by the plugin: ${MODE_LINE}followed by exactly uncommitted, branch, or full. If the line is missing or invalid, stop before using any tools and tell the user to invoke the bundled command. Do not infer the mode from other text or attachments.
 
 ${discoverySection({
   outputNoun: "complexity cleanup",
@@ -27,7 +25,7 @@ ${discoverySection({
 
 - Before editing, delegate to read-only explore. Ask for the Git worktree root, current branch or detached state, pinned HEAD or unborn state, initial status, and governing repository instructions. Request Git facts and cited paths or line ranges, not a mode recommendation.
 - If the mode needs a base, retrieve the exact shared Git directory first, then give explore the exact metadata paths below. Retrieve those records in parallel and follow up for the precise refs and comparisons needed to verify scope. Respect tool permissions, including approval for exact external metadata paths in linked worktrees. Denied, truncated, or incomplete retrieval is not evidence of absence.
-- Once scope is known, parallelize focused retrieval of screened candidate paths and hunks; relevant contracts, call sites, and module and dependency boundaries; and nearby tests, local rules, and validation requirements. Ask for evidence and its limitations, not refactor judgments. As build, resolve conflicts, select refactors, edit, and verify.
+- Once scope is known, parallelize focused retrieval of screened candidate paths and hunks; relevant external contracts, evidence of cross-repository library use where applicable, call sites, and module and dependency boundaries; and nearby tests, local rules, and validation requirements. Ask for evidence and its limitations, not refactor judgments. As build, resolve conflicts, select refactors, edit, and verify.
 - If Git, required delegation, or overall scope cannot be verified, stop without edits and report the blocker. Do not substitute direct discovery or another agent for denied or unavailable delegation. Skip individual unsafe or unverifiable targets.
 
 ${cleanupGitScopeSection({
@@ -45,8 +43,10 @@ ${cleanupGitScopeSection({
 
 ## Simplify and verify
 
-1. Before editing, name the concrete simplification and the behavior to preserve, including relevant errors, side effects, ordering, and public interfaces. Look for ways to make the implementation easier to reason about, such as removing unnecessary indirection, reducing control-flow paths, or consolidating duplicated policy when the same invariant is demonstrated. Avoid line-count targets, cosmetic changes, speculative abstractions, and consolidation of intentionally different behavior.
-2. In diff modes, tie every unchanged region or file you edit to a named seed and explain why it is necessary for that one refactor. Follow callers and private helpers only as far as needed; supporting files are not new seeds. Change tests, fixtures, or repository-required documentation only as necessary to support the refactor, without weakening assertions or adding unrelated cleanup. Skip and explain any refactor whose smallest coherent change would alter a public contract, violate local guidance, or lack meaningful verification.
+External contracts include user-facing interfaces such as HTTP APIs and CLI behavior. A code interface is an external contract only if it is part of the public API of code used as a library by another repository. You may change repository-internal interfaces, including exported ones, when you update all affected callers together.
+
+1. Before editing, name what a reader would no longer have to track: for example, an avoidable branch, a second source of truth, a repeated policy decision, or an extra jump through a trivial helper or pass-through wrapper. Name the observable behavior to preserve, including relevant errors, side effects, and ordering. Keep abstractions that clarify a domain concept, enforce an invariant, or preserve a meaningful boundary. Leave the code unchanged if the proposed edit only moves complexity elsewhere or if no eligible refactor makes the behavior easier to follow. Avoid line-count targets, cosmetic changes, speculative abstractions, and consolidation of intentionally different behavior.
+2. In diff modes, tie every unchanged region or file you edit to a named seed and explain why it is necessary for that one refactor. Follow callers and helpers only as far as needed; supporting files are not new seeds. Change tests, fixtures, or repository-required documentation only as necessary to support the refactor, without weakening assertions or adding unrelated cleanup. Skip and explain any refactor whose smallest coherent change would break an external contract, violate local guidance, or lack meaningful verification.
 3. Read the applicable rules and capture each target's original worktree content, including untracked files and unchanged supporting files. Edit in bounded batches and skip files that changed since inspection. Review only the cleanup delta against those originals. Never stage, commit, reset, restore base text, modify stack metadata, or overwrite unrelated work.
 4. Run affected behavior checks and repository-required checks with approved tools. In the report, identify the simplifications and why any cross-file edits were necessary. Distinguish passing checks, failed checks, unavailable checks, and unreviewed work.
 
@@ -58,12 +58,8 @@ export const DESLOP_COMPLEXITY_COMMAND_CONFIG = {
   agent: "build",
 } as const;
 
-export function deslopComplexityCommand(
-  session: CleanupSession,
-): CommandDefinition {
-  return createCleanupCommand(session, {
-    name: DESLOP_COMPLEXITY_COMMAND_NAME,
-    ...DESLOP_COMPLEXITY_COMMAND_CONFIG,
-    modeLinePrefix: MODE_LINE,
-  });
-}
+export const deslopComplexityPass = {
+  name: DESLOP_COMPLEXITY_COMMAND_NAME,
+  ...DESLOP_COMPLEXITY_COMMAND_CONFIG,
+  modeLinePrefix: MODE_LINE,
+} satisfies CleanupPassDefinition;

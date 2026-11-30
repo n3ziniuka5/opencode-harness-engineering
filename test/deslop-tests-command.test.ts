@@ -9,8 +9,10 @@ import {
 } from "./plugin-fixture.js";
 
 describe("deslop-tests command", () => {
-  it("dispatches a normalized branch mode and attachments to a build child", async () => {
-    const { command, calls } = await setupPlugin();
+  it("dispatches a normalized branch mode and attachments to a build child", async (t) => {
+    const fixture = await setupPlugin();
+    t.after(fixture.dispose);
+    const { command, calls } = fixture;
     const input = invoke(" \tbranch \n", "steer");
     await command("deslop-tests").execute(input);
 
@@ -28,9 +30,7 @@ describe("deslop-tests command", () => {
     });
     assert.ok(dispatched?.type === "prompt");
     const { text, ...routing } = dispatched.input;
-    const modeLine = "Tests cleanup mode: branch";
-    assert.equal(text.split("\n").at(-1), modeLine);
-    assert.deepEqual(text.match(/^Tests cleanup mode: .*$/gm), [modeLine]);
+    assert.equal(text.split("\n").at(-1), "Tests cleanup mode: branch");
     assert.deepEqual(routing, {
       files: input.prompt.files,
       agents: input.prompt.agents,
