@@ -1,9 +1,12 @@
-import { type Agent, Plugin } from "@opencode/plugin";
+import { type Agent, Model, Plugin } from "@opencode/plugin";
 import { ASK_AGENT_CONFIG, ASK_AGENT_NAME } from "./agents/ask.js";
+import { createAutoRun } from "./agents/auto-run.js";
+import { AUTO_AGENT_CONFIG, AUTO_AGENT_NAME } from "./agents/auto.js";
 import {
   BRAINSTORM_AGENT_CONFIG,
   BRAINSTORM_AGENT_NAME,
 } from "./agents/brainstorm.js";
+import { PREFERRED_BUILD_MODEL } from "./agents/build-model.js";
 import { discoverySection } from "./agents/discovery.js";
 import { DRAFT_AGENT_CONFIG, DRAFT_AGENT_NAME } from "./agents/draft.js";
 import { EXPLORE_AGENT_CONFIG, EXPLORE_AGENT_NAME } from "./agents/explore.js";
@@ -32,10 +35,13 @@ const BUILD_INSTRUCTIONS = `${discoverySection({
 
 # Testing
 - Reuse existing behavioral coverage when it’s sufficient. Add or extend tests only to cover a meaningful gap, not just to show that an edit was made.`;
-const bundledAgents = {
+const firstAgents = {
+  [AUTO_AGENT_NAME]: AUTO_AGENT_CONFIG,
+  [DRAFT_AGENT_NAME]: DRAFT_AGENT_CONFIG,
+};
+const otherBundledAgents = {
   [ASK_AGENT_NAME]: ASK_AGENT_CONFIG,
   [BRAINSTORM_AGENT_NAME]: BRAINSTORM_AGENT_CONFIG,
-  [DRAFT_AGENT_NAME]: DRAFT_AGENT_CONFIG,
   [EXPLORE_AGENT_NAME]: EXPLORE_AGENT_CONFIG,
 };
 
@@ -46,28 +52,6 @@ function appendBuildInstructions(existing?: string): string {
 export default Plugin.define({
   id: PLUGIN_ID,
   async setup(ctx) {
-    await ctx.agent.transform((editor) => {
-      editor.remove("plan");
-      editor.default(DRAFT_AGENT_NAME);
-      for (const [id, config] of Object.entries(bundledAgents)) {
-        // Let update start from clean defaults instead of inheriting native Explore.
-        editor.remove(id);
-        editor.update(id, (agent) => {
-          Object.assign(agent, structuredClone(config));
-        });
-      }
-      editor.update("build", (agent) => {
-        agent.color = BUILD_COLOR;
-        const instructions = agent.instructions;
-        agent.instructions =
-          typeof instructions === "object"
-            ? {
-                ...instructions,
-                selected: appendBuildInstructions(instructions.selected),
-              }
-            : appendBuildInstructions(instructions);
-      });
-    });
     const passes = [
       deslopTestsPass,
       deslopComplexityPass,
@@ -84,33 +68,95 @@ export default Plugin.define({
         return { snapshot: runner.getProgress(sessionID) };
       },
     });
-    const idle = await ctx.session.hook("experimental.idle", runner.onIdle);
+    const { variant, ...buildModel } = Model.Ref.parse(PREFERRED_BUILD_MODEL);
+    const auto = createAutoRun(ctx, (sessionID) =>
+      runner.execute(
+        { sessionID, prompt: { text: "uncommitted" }, delivery: "steer" },
+        DESLOP_COMMAND_NAME,
+        passes,
+        { model: { ...buildModel, ...(variant !== undefined && { variant }) } },
+      ),
+    );
+    const registrations: Array<{ dispose(): Promise<void> }> = [progress];
+    async function dispose() {
+      auto.dispose();
+      await runner.dispose();
+      await Promise.all(
+        registrations.map((registration) => registration.dispose()),
+      );
+    }
+
     try {
-      await ctx.command.transform((editor) => {
-        editor.add(initHarnessEngineeringCommand(ctx.session));
-        for (const pass of passes)
-          editor.add(createCleanupCommand(runner, pass, [pass]));
-        editor.add(
-          createCleanupCommand(
-            runner,
-            {
-              name: DESLOP_COMMAND_NAME,
-              description: DESLOP_COMMAND_DESCRIPTION,
-            },
-            passes,
-          ),
-        );
-      });
+      registrations.push(
+        await ctx.agent.transform((editor) => {
+          // OpenCode promotes the effective default, then keeps registry order.
+          const previous = editor.list();
+          for (const { id } of previous) editor.remove(id);
+          const retained = previous.filter(
+            ({ id }) =>
+              id !== "plan" &&
+              !Object.hasOwn(firstAgents, id) &&
+              !Object.hasOwn(otherBundledAgents, id),
+          );
+          for (const [id, config] of [
+            ...Object.entries(firstAgents),
+            ...retained.map((agent) => [agent.id, agent] as const),
+            ...Object.entries(otherBundledAgents),
+          ]) {
+            editor.update(id, (agent) => {
+              Object.assign(agent, structuredClone(config));
+            });
+          }
+          editor.default(AUTO_AGENT_NAME);
+          editor.update("build", (agent) => {
+            agent.color = BUILD_COLOR;
+            agent.mode = "all";
+            agent.model = Model.Ref.parse(PREFERRED_BUILD_MODEL);
+            const instructions = agent.instructions;
+            agent.instructions =
+              typeof instructions === "object"
+                ? {
+                    ...instructions,
+                    selected: appendBuildInstructions(instructions.selected),
+                  }
+                : appendBuildInstructions(instructions);
+          });
+        }),
+      );
+      registrations.push(
+        await ctx.tool.hook("execute.before", auto.beforeTool),
+      );
+      registrations.push(await ctx.tool.hook("execute.after", auto.afterTool));
+      registrations.push(await ctx.session.hook("prompt", auto.onPrompt));
+      registrations.push(await ctx.session.hook("context", auto.onContext));
+      registrations.push(
+        await ctx.session.hook("experimental.idle", async (event) => {
+          await runner.onIdle(event);
+          await auto.onIdle(event);
+        }),
+      );
+      registrations.push(
+        await ctx.command.transform((editor) => {
+          editor.add(initHarnessEngineeringCommand(ctx.session));
+          for (const pass of passes)
+            editor.add(createCleanupCommand(runner, pass, [pass]));
+          editor.add(
+            createCleanupCommand(
+              runner,
+              {
+                name: DESLOP_COMMAND_NAME,
+                description: DESLOP_COMMAND_DESCRIPTION,
+              },
+              passes,
+            ),
+          );
+        }),
+      );
     } catch (error) {
-      await idle.dispose();
-      await progress.dispose();
+      await dispose();
       throw error;
     }
-    return async () => {
-      await runner.dispose();
-      await idle.dispose();
-      await progress.dispose();
-    };
+    return dispose;
   },
 });
 
@@ -120,6 +166,12 @@ export {
   ASK_AGENT_NAME,
   ASK_AGENT_PROMPT,
 } from "./agents/ask.js";
+export {
+  AUTO_AGENT_CONFIG,
+  AUTO_AGENT_DESCRIPTION,
+  AUTO_AGENT_NAME,
+  AUTO_AGENT_PROMPT,
+} from "./agents/auto.js";
 export {
   BRAINSTORM_AGENT_CONFIG,
   BRAINSTORM_AGENT_DESCRIPTION,

@@ -20,7 +20,7 @@
 - Unsupported sampling parameters are absent because GPT-6 does not accept them at non-`none` reasoning effort.
 - The bundled color is orange.
 - Mode is `all`.
-- The plugin removes native `plan` to avoid its reminders and nominates `draft` as the default. OpenCode applies `agents.draft` overrides and an explicit `default_agent` afterward.
+- Select Draft directly for plan-only work, or set `"default_agent": "draft"` for a plan-first default. [Auto](auto-agent.md) also delegates planning to Draft. The plugin removes native `plan` to avoid its reminders.
 - The [shared discovery prompt](../../../src/agents/discovery.ts) guides retrieval of local instructions, engineering boundaries, similar implementation patterns, and nearby tests. Proposed changes must follow discovered engineering guidance; the Verification plan must follow the testing strategy and validation rules.
 - Verification plans name relevant existing test files/cases and the behavior each check protects, reuse sufficient coverage, and justify cohesive extensions or focused cases by behavioral need. They reject duplicate, tautological, and edit-mirroring assertions, including prose-edit confirmation inside existing tests, while allowing absence assertions that protect a required public contract.
 - Bug-fix verification prefers meaningful automated fail-before/pass-after reproduction. When the harness cannot supply it, plans must name concrete alternative checks, expected evidence, reasons, limitations, and absent automated regression protection; unmet mandatory repository gates must be surfaced. Instruction-only changes use review and relevant existing checks. Detailed repository policy lives in `docs/engineering/testing-strategy.md`.

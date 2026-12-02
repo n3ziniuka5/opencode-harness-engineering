@@ -44,7 +44,7 @@ Start with the answer, then include concise supporting evidence. Include caveats
 
 export const ASK_AGENT_CONFIG: BundledAgentConfig = {
   description: ASK_AGENT_DESCRIPTION,
-  mode: "primary",
+  mode: "all",
   model: Model.Ref.parse("openai/gpt-6.2-sol#high"),
   color: "#A78BFA",
   system: ASK_AGENT_PROMPT,

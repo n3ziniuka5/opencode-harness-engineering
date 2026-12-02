@@ -19,7 +19,7 @@
 - Prefers `high` reasoning with its [bundled model](../../../README.md#what-it-adds).
 - Unsupported sampling parameters are absent because GPT-6 does not accept them at non-`none` reasoning effort.
 - The bundled color is purple.
-- Mode is `primary` so users can select it directly without surfacing it as a subagent.
+- Mode is `all` so users can select it directly and [Auto](auto-agent.md) can delegate to it.
 - OpenCode applies user-configured `agents.ask` fields after the bundled definition.
 - The agent answers directly, prefers repository/source-backed evidence over speculation, cites local files/line ranges or URLs when sources matter, and states limitations.
 - When the user asks for judgment or next steps, the agent labels recommendations as recommendations and keeps them evidence-based.

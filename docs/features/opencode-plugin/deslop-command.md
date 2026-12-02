@@ -26,7 +26,7 @@ A verified empty selection is a successful no-op and never widens the scope.
 
 The terminal client's existing right sidebar shows the latest run for the current session, with one spinner for scope selection or the running pass, checkmarks for successes, and failure, interruption, or skipped labels when a run stops. Headless clients can run the commands too. Progress lasts until the next accepted run or a plugin reload.
 
-Every pass runs in a separate linked `build` session using the parent's selected model and session permissions. OpenCode delivers the native child reports, and the parent keeps its agent and model. Set `experimental.subagent_depth` to at least `2` when starting from a main session, so each pass can delegate discovery to `explore`.
+Every pass runs in a separate linked `build` session with the parent's session permissions. Manual bundled commands use the parent's selected model; see [Auto's automatic cleanup](auto-agent.md#follow-implementation-and-cleanup) for its model and scope. OpenCode delivers native child reports, and the parent keeps its agent and model. Set `experimental.subagent_depth` to at least `2` when starting from a main session, so each pass can delegate discovery to `explore`.
 
 Each pass requires read-only `explore` discovery before editing. The `build` child verifies the scope, edits, and validates. If delegation is unavailable or scope cannot be verified, the pass stops. See [cleanup permissions](../../engineering/security.md#slash-command-input) for what OpenCode enforces.
 

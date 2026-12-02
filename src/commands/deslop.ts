@@ -51,7 +51,9 @@ export function createCleanupCommand(
   return {
     name,
     description,
-    execute: (invocation) => runner.execute(invocation, name, passes),
+    async execute(invocation) {
+      await runner.execute(invocation, name, passes);
+    },
   };
 }
 

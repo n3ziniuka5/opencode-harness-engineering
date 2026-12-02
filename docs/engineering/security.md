@@ -12,9 +12,11 @@
 
 The plugin registers bundled agents and commands without running shell commands or accessing files or the network. It uses the host user's home directory to anchor package-cache permission rules.
 
-All bundled agents allow `context7_*`, all loaded skills, and `shell`. The prompts for `ask`, `brainstorm`, `draft`, and `explore` restrict shell use to read-only retrieval. The bundled `explore` rules deny unlisted actions, including edits and nested delegation. Its read-only shell rule and narrow recursive search roots are prompt instructions, not sandbox enforcement.
+Auto's default permissions allow Read, Skill, Question, and delegation to Ask, Brainstorm, Draft, and Build. They deny direct edits, Shell, and other delegation. OpenCode applies user overrides and checks the native delegation; the plugin rechecks Build delegation before automatic cleanup without saving a broader rule.
 
-The primary agents pre-approve `explore` delegation and ask for approval for other targets. `ask` and `brainstorm` are instructed to avoid edits; an edit request would ask for approval. `draft` pre-approves edits to dated Markdown plans directly inside `docs/exec-plans/active/`; other edits, including nested paths, ask for approval. The `edit` permission action covers edit, write, and patch.
+Ask, Brainstorm, Draft, and Explore allow `context7_*`, all loaded skills, and Shell. Their prompts restrict Shell to read-only retrieval. Explore denies unlisted actions, including edits and nested delegation. Its read-only shell rule and narrow recursive search roots are prompt instructions, not sandbox enforcement.
+
+Ask, Brainstorm, and Draft pre-approve `explore` delegation and ask for approval for other targets. Ask and Brainstorm are instructed to avoid edits; an edit request would ask for approval. Draft pre-approves edits to dated Markdown plans directly inside `docs/exec-plans/active/`; other edits, including nested paths, ask for approval. The `edit` permission action covers edit, write, and patch.
 
 `external_directory` allows common per-user package caches for JavaScript/TypeScript, Python, Go, Rust, .NET, Ruby, PHP, and the Java, Kotlin, and Scala ecosystems. The latter includes Maven, Gradle, Kotlin/Native, Ivy cache and local repository, Coursier, and sbt boot directories. Parent directories, unrelated external paths, and custom cache paths outside the allowlist ask for approval. See `src/agents/permissions.ts` for the allowlist.
 

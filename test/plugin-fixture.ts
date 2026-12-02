@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Agent, type Plugin, Skill } from "@opencode/plugin";
+import { Agent, Model, type Plugin, Skill } from "@opencode/plugin";
 import type { CleanupIdle } from "../src/commands/session.js";
 import {
   type CleanupProgress,
@@ -25,6 +25,12 @@ type CreateSession = NonNullable<Parameters<Session["create"]>[0]>;
 type Prompt = Parameters<Session["prompt"]>[0];
 type Permission = Parameters<Context["permission"]["assert"]>[0];
 type Message = Awaited<ReturnType<Session["context"]>>[number];
+type SessionHooks = import("@opencode/plugin/promise/session").SessionHooks;
+type ToolHooks = import("@opencode/plugin/promise/tool").ToolHooks;
+type Synthetic = Parameters<Context["session"]["synthetic"]>[0];
+type Handlers<Hooks> = {
+  [Name in keyof Hooks]?: (event: Hooks[Name]) => void | Promise<void>;
+};
 
 export const sessionID = "ses_fixture" as Invocation["sessionID"];
 export const childSessionID = "ses_fixture_child" as Invocation["sessionID"];
@@ -54,6 +60,14 @@ export function defaultAgent(id: string) {
 
 type Options = {
   directory?: string;
+  parentAgent?: string;
+  parentModel?: SessionInfo["model"];
+  models?: readonly {
+    providerID: string;
+    id: string;
+    variants: readonly { id: string }[];
+  }[];
+  storage?: Map<string, unknown>;
   assertPermission?: (input: Permission) => Promise<void>;
   createError?: Error;
   childDirectory?: (index: number) => string | undefined;
@@ -72,6 +86,8 @@ export async function setupPlugin(options: Options = {}) {
   const commandTransforms: CommandTransform[] = [];
   const parent = {
     ...parentSession,
+    agent: Agent.ID.make(options.parentAgent ?? "ask"),
+    model: options.parentModel ?? sessionModel,
     location: {
       directory: (options.directory ??
         "/fixture") as SessionInfo["location"]["directory"],
@@ -84,12 +100,17 @@ export async function setupPlugin(options: Options = {}) {
   > = [];
   const permissions: Permission[] = [];
   const interruptions: string[] = [];
+  const storage = options.storage ?? new Map<string, unknown>();
+  const parentHistory: Message[] = [];
+  const synthetic: Synthetic[] = [];
+  const status = Promise.withResolvers<Synthetic>();
   const children = new Map<
     string,
     {
       info: SessionInfo;
       waiting: ReturnType<typeof Promise.withResolvers<Completion>>;
       completion?: Completion;
+      history: Message[];
     }
   >();
   const prompts: Prompt[] = [];
@@ -99,8 +120,28 @@ export async function setupPlugin(options: Options = {}) {
   let getProgress:
     | ((input: { sessionID: string }) => Promise<ProgressResponse>)
     | undefined;
-  let onIdle: ((event: CleanupIdle) => Promise<void>) | undefined;
-  const dispose = async () => {};
+  const sessionHooks: Handlers<SessionHooks> = {};
+  const toolHooks: Handlers<ToolHooks> = {};
+  let nextMessage = 0;
+  function messageID() {
+    return `msg_fixture_${++nextMessage}` as Message["id"];
+  }
+  function assistant(text: string, agent = "build", failed = false): Message {
+    return {
+      time: { created: nextMessage },
+      id: messageID(),
+      type: "assistant",
+      agent: Agent.ID.make(agent),
+      model: sessionModel,
+      content: [{ type: "text", text }],
+      finish: failed ? "error" : "stop",
+    };
+  }
+
+  async function onIdle(event: CleanupIdle) {
+    assert.ok(sessionHooks["experimental.idle"]);
+    await sessionHooks["experimental.idle"](event);
+  }
   const session: Session = {
     async get(input) {
       calls.push({ type: "get", input });
@@ -128,20 +169,42 @@ export async function setupPlugin(options: Options = {}) {
         ...parent,
         id,
         parentID: input.parentID,
+        agent: Agent.ID.make(input.agent ?? "build"),
+        ...(input.title != null && { title: input.title }),
+        ...(input.model != null && { model: input.model }),
         location: directory
           ? { directory: directory as SessionInfo["location"]["directory"] }
           : parent.location,
       };
-      children.set(id, { info, waiting: Promise.withResolvers() });
+      children.set(id, { info, waiting: Promise.withResolvers(), history: [] });
       return info;
     },
     async prompt(input) {
+      const id = messageID();
+      const event = {
+        sessionID: input.sessionID,
+        messageID: id,
+        prompt: { text: input.text },
+        delivery: input.delivery ?? "steer",
+      } as SessionHooks["prompt"];
+      await sessionHooks.prompt?.(event);
+      input = { ...input, text: event.prompt.text };
       calls.push({ type: "prompt", input });
       const index = prompts.push(input) - 1;
       admissions.get(index)?.(input);
       admissions.delete(index);
+      const history =
+        input.sessionID === sessionID
+          ? parentHistory
+          : child(input.sessionID).history;
+      history.push({
+        id,
+        type: "user",
+        text: input.text,
+        time: { created: nextMessage },
+      });
       return {
-        id: "msg_fixture",
+        id,
         sessionID: input.sessionID,
         time: { created: 0 },
         type: "user",
@@ -164,24 +227,9 @@ export async function setupPlugin(options: Options = {}) {
       }
     },
     async context({ sessionID }) {
-      const completion = child(sessionID).completion;
-      assert.ok(completion);
-      return [completion.earlierText, completion.text].flatMap(
-        (text, index): Message[] =>
-          text === undefined
-            ? []
-            : [
-                {
-                  time: { created: index },
-                  id: `msg_fixture_${index}` as Message["id"],
-                  type: "assistant",
-                  agent: Agent.ID.make("build"),
-                  model: sessionModel,
-                  content: [{ type: "text", text }],
-                  finish: completion.assistantFailed ? "error" : "stop",
-                },
-              ],
-      );
+      return [
+        ...(sessionID === parent.id ? parentHistory : child(sessionID).history),
+      ];
     },
     async interrupt({ sessionID }) {
       interruptions.push(sessionID);
@@ -207,13 +255,52 @@ export async function setupPlugin(options: Options = {}) {
     agent: {
       async transform(run: AgentTransform) {
         agentTransforms.push(run);
-        return { dispose };
+        return {
+          dispose: async () => {
+            agentTransforms.splice(agentTransforms.indexOf(run), 1);
+          },
+        };
       },
     },
     command: {
       async transform(run: CommandTransform) {
         commandTransforms.push(run);
-        return { dispose };
+        return {
+          dispose: async () => {
+            commandTransforms.splice(commandTransforms.indexOf(run), 1);
+          },
+        };
+      },
+    },
+    storage: {
+      async get(key: string) {
+        return storage.get(key);
+      },
+      async set(key: string, value: unknown) {
+        storage.set(key, value);
+      },
+    },
+    model: {
+      async list() {
+        return {
+          location: parent.location,
+          data: options.models ?? [
+            { ...sessionModel, variants: [{ id: "high" }] },
+          ],
+        };
+      },
+    },
+    tool: {
+      async hook<Name extends keyof ToolHooks>(
+        name: Name,
+        handler: NonNullable<Handlers<ToolHooks>[Name]>,
+      ) {
+        toolHooks[name] = handler;
+        return {
+          dispose: async () => {
+            delete toolHooks[name];
+          },
+        };
       },
     },
     permission: {
@@ -250,18 +337,24 @@ export async function setupPlugin(options: Options = {}) {
     },
     session: {
       ...session,
-      async hook(name: string, handler: typeof onIdle) {
-        assert.equal(name, "experimental.idle");
-        onIdle = handler;
+      async synthetic(input: Synthetic) {
+        synthetic.push(input);
+        status.resolve(input);
+      },
+      async hook<Name extends keyof SessionHooks>(
+        name: Name,
+        handler: NonNullable<Handlers<SessionHooks>[Name]>,
+      ) {
+        sessionHooks[name] = handler;
         return {
           dispose: async () => {
-            onIdle = undefined;
+            delete sessionHooks[name];
           },
         };
       },
     },
   };
-  const teardown = await plugin.setup(context as unknown as Context);
+  let teardown = await plugin.setup(context as unknown as Context);
 
   async function snapshot(id = sessionID) {
     assert.ok(getProgress, "Expected progress RPC to be registered");
@@ -275,8 +368,56 @@ export async function setupPlugin(options: Options = {}) {
     prompts,
     snapshot,
     waits,
+    parent,
+    parentHistory,
+    session,
+    storage,
+    synthetic,
+    whenSynthetic: status.promise,
+    toolHooks,
+    onIdle,
+    async reload() {
+      await teardown?.();
+      teardown = await plugin.setup(context as unknown as Context);
+    },
+    recordToolTurn(agent?: string) {
+      const message = assistant("", agent);
+      parentHistory.push(message);
+      return message.id;
+    },
+    async contextSystem(
+      id: SessionHooks["context"]["sessionID"],
+      agent = "build",
+    ) {
+      const event = {
+        sessionID: id,
+        agent: Agent.ID.make(agent),
+        system: [],
+        model: Model.Ref.parse("openai/gpt-6.2-sol#high"),
+        messages: [],
+        options: {},
+        tools: {},
+      };
+      await sessionHooks.context?.(event);
+      return event.system;
+    },
+    nativeReport(
+      id: string,
+      text: string,
+      state = "completed",
+      renderedState = state,
+    ) {
+      const description = child(id).info.title;
+      parentHistory.push({
+        id: messageID(),
+        type: "synthetic",
+        text: `<background-result kind="subagent" sessionID="${id}" state="${renderedState}" description="${description}">\n${text}\n</background-result>`,
+        metadata: { source: "subagent", childID: id, agent: "Build", state },
+        ...(description !== undefined && { description }),
+        time: { created: nextMessage },
+      });
+    },
     async waitForDelegate(owner: Invocation["sessionID"]) {
-      assert.ok(onIdle);
       const delegate = await session.create({
         parentID: owner,
         agent: "explore",
@@ -314,7 +455,14 @@ export async function setupPlugin(options: Options = {}) {
         text: "No eligible work.\nDeslop result: completed",
       },
     ) {
-      child(id).waiting.resolve(completion);
+      const current = child(id);
+      current.completion = completion;
+      for (const text of [completion.earlierText, completion.text])
+        if (text !== undefined)
+          current.history.push(
+            assistant(text, current.info.agent, completion.assistantFailed),
+          );
+      current.waiting.resolve(completion);
     },
     whenProgress(
       predicate: (snapshot: CleanupProgress | null) => boolean,

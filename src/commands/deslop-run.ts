@@ -88,6 +88,7 @@ export function createDeslopRunner(
       invocation: CommandInvocation,
       command: DeslopCommand,
       passes: readonly [CleanupPassDefinition, ...CleanupPassDefinition[]],
+      options?: { model?: Parent["model"] },
     ) {
       const argument = parseCleanupMode(invocation.prompt.text);
       if (argument === undefined) {
@@ -115,8 +116,8 @@ export function createDeslopRunner(
       };
 
       function publish(next: CleanupProgress) {
-        if (signal.aborted) return;
         snapshot = next;
+        if (signal.aborted) return;
         snapshots.set(sessionID, next);
         // The snapshot is authoritative even when nobody receives this event.
         void Promise.resolve()
@@ -197,6 +198,7 @@ export function createDeslopRunner(
           for (;;) {
             failure = "execution_failed";
             const result = await awaitCleanupResult(session, childID, signal);
+            signal.throwIfAborted();
             if (result) delete run.childID;
             else await interruptOwned(run);
             updatePasses(
@@ -210,7 +212,12 @@ export function createDeslopRunner(
           }
         } catch {
           await interruptOwned(run);
-          updatePasses(index, { status: "failed", reason: failure });
+          updatePasses(
+            index,
+            signal.aborted
+              ? { status: "cancelled", reason: "interrupted" }
+              : { status: "failed", reason: failure },
+          );
         } finally {
           active.delete(sessionID);
           run.controller.abort();
@@ -231,8 +238,13 @@ export function createDeslopRunner(
             index === 0 ? { ...pass, status: "running" } : pass,
           ),
         });
-        const childID = await admit(parent, passes[0], mode);
-        void continueRun(parent, mode, childID);
+        const model = options?.model ?? parent.model;
+        const cleanupParent = model ? { ...parent, model } : parent;
+        const childID = await admit(cleanupParent, passes[0], mode);
+        const completion = continueRun(cleanupParent, mode, childID).then(
+          () => snapshot,
+        );
+        return { completion };
       } catch (error) {
         await interruptOwned(run);
         if (snapshot.scope.status === "resolving") {

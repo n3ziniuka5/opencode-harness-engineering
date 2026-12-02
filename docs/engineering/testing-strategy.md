@@ -17,6 +17,7 @@ If the available harness cannot supply meaningful automated reproduction, docume
 ## Current Test Scope
 
 - `test/plugin.test.ts` covers the v2 export, default nomination, native-agent handling, replay isolation, preferred models, permissions, and prompt boundaries.
+- `test/auto-run.test.ts` drives the native hook contracts and the bundled runner together. It covers the literal Build admission, native report provenance, model pinning, the cleanup claim, and the stops that prevent replay or an unconfirmed run.
 - The command tests invoke registered executors and record session calls. They cover literal arguments, the cleanup commands' mode protocol and usage errors, child routing and creation failures, attachments, and delivery.
 - The cleanup tests use disposable Git repositories to check scope selection and permission resources. They drive child settlement through the registered executor and read the progress RPC to verify pass order, the shared mode, and stop conditions.
 - `scripts/check-docs.ts` validates the repository documentation scaffold and acts as a docs guardrail through `pnpm run docs:check`.
@@ -31,9 +32,19 @@ Use an observer that allows prompt admission when checking settlement. In a disp
 
 The server fixtures do not cover terminal rendering or model adherence. Run the terminal client against a local provider with controlled completion markers. Use both `/deslop` and a standalone pass with the built checkout and the packaged plugin. Check that the sidebar switches with the active session and shows one spinner, ordered checkmarks, and blocked, cancelled, and skipped labels.
 
-Earlier v2 checks also verified cleanup session permission inheritance, literal init text, four bundled agents, `draft` first, `plan` absent, native `build` fields, and local overrides for the default agent, agent fields and permissions, and delegation depth `0`.
+For Auto, use a controlled provider to check the native child admission and recorded outcome, the parent wake, and cleanup launch from idle on both the minimum host and the release verification host. Check the actual model requests as well as persisted model references. Include a clean default branch, a conflicting manual command override, and a Draft question surfaced from a child in the terminal.
+
+Controlled-provider runs on OpenCode 2.4.2 and 2.4.3 verified literal Build admission and all three Sol high cleanup requests under an Astra high parent. The default branch stayed clean with `uncommitted` scope. Manual `/deslop` honored JSON and Markdown overrides. On 2.4.2, the terminal also honored the Draft default override and let the same Draft child resume after a question.
 
 ## Prompt Behavior
+
+Evaluate Auto separately with its intended models. In disposable worktrees, check same-thread question and ideation follow-ups, implementation with and without drafting, a revised plan held until approval, an edit after cleanup, and a literal scaffold command. Include a standalone sync with conflict resolution and an implementation with an explicit request to commit. Verify the sync skips drafting and cleanup, the commit follows the terminal cleanup notice, and ordinary implementation leaves the index unchanged. Inspect the child IDs, effective models, native reports, and resulting Git diff and history. Record the host version and model variants.
+
+Live runs with Astra high on OpenCode 2.4.3 verified child reuse and the approval checkpoint. The clear request reached cleanup admission in one user turn. For the named-plan case, Sol high Build and all three cleanup passes completed; the review edit reused Build without cleanup. The scaffold check preserved literal focus in Build and ran no cleanup. No run staged or committed changes.
+
+A separate OpenCode 2.4.3 run used a local Aviator shim to exercise an actual Git conflict without a remote. Auto sent the sync directly to one Build child, which loaded `av-cli`, staged the resolution, and called `av sync --continue`. No Draft or cleanup ran.
+
+A controlled-provider run on OpenCode 2.4.2 held cleanup pending and verified that Git HEAD stayed unchanged. The immediate post-notice handoff passed on 2.4.2 and 2.4.3. In a live 2.4.3 run with Astra high and Sol high, Auto resumed the same Build child after all three passes and created one local commit containing the intended change.
 
 For prompt-driven cleanup checks, use disposable Git fixtures: compare the delta to the initial worktree, verify the index and stack metadata are unchanged, and inspect the trace for `explore` retrieval before edits. The dispatch smoke does not test model availability or behavior.
 

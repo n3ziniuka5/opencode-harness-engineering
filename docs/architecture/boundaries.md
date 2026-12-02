@@ -6,11 +6,13 @@ The [package contract](api-contracts.md#npm-package-contract) exposes separate s
 
 ## Runtime Boundary
 
-Server setup registers the bundled transforms, cleanup idle hook, and progress RPC without performing local I/O. The server owns run state; the terminal client reads progress through the [location-scoped RPC](api-contracts.md#deslop-progress-rpc).
+Server setup registers the bundled transforms, runtime hooks, and progress RPC without performing local I/O. The server owns run state; the terminal client reads progress through the [location-scoped RPC](api-contracts.md#deslop-progress-rpc).
 
 ## Agent Boundary
 
 Each module under `src/agents/` owns its agent's prompt and static config. `src/agents/discovery.ts` owns the shared guidance for delegation and skill priority. `src/index.ts` owns registration, defaults, and native agent overrides; see the [agent contract](api-contracts.md#agent-contract).
+
+Auto interprets intent in its prompt. The server in `src/agents/auto-run.ts` confirms the native initial Build and claims automatic cleanup. OpenCode owns specialist sessions, native permissions and depth, questions, and report delivery.
 
 ## Command Boundary
 
