@@ -39,8 +39,15 @@ const NATIVE_PREFIX = "You are a subagent spawned by another session.\n";
 const IMPLEMENT = "implement ";
 const BUILD_INSTRUCTION = `The plan path is relative to the worktree root. This is the implementation and verification phase. Leave the changes uncommitted for cleanup and normally unstaged. If the plan includes final staging, committing, pushing, publishing, or deployment, leave those delivery steps to a separate Build handoff after cleanup.
 
-Report what you verified and explain any blocker or failed check. Use completed when implementation and its required verification are complete; deferred delivery steps are outside this phase. End your final reply with exactly one plain, unquoted, unfenced line for the actual outcome:
+Report what you verified and name any outstanding check and its prerequisite. Choose the result based on implementation and required verification; deferred delivery is outside this phase.
+- completed: all implementation work is complete and all required checks passed.
+- verification-blocked: all implementation work is complete, but an unmet prerequisite prevents completing one or more required checks. No known failure requires additional implementation work.
+- blocked: a blocker prevents completing or confirming the implementation work itself.
+- failed: implementation failed or a required check returned a failure.
+
+End your final reply with exactly one plain, unquoted, unfenced line for the actual outcome:
 Auto build result: completed
+Auto build result: verification-blocked
 Auto build result: blocked
 Auto build result: failed`;
 
@@ -59,9 +66,17 @@ function samePlace(a: SessionInfo, b: SessionInfo) {
   );
 }
 
-function cleanupStatus(progress: CleanupProgress): string {
+function cleanupStatus(
+  progress: CleanupProgress,
+  verificationBlocked: boolean,
+): string {
   const stop = progress.passes.find((pass) => pass.status !== "succeeded");
-  if (!stop) return "complete. All three uncommitted cleanup passes finished.";
+  if (!stop) {
+    const outcome = verificationBlocked
+      ? "complete with verification blocked"
+      : "complete";
+    return `${outcome}. All three uncommitted cleanup passes finished.`;
+  }
   if (stop.status === "cancelled")
     return `interrupted during /${stop.command}. Review the edits left by the run.`;
   if (stop.reason === "cleanup_blocked")
@@ -137,7 +152,10 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
     return turnHistory(candidate, parent, history);
   }
 
-  async function runCleanup(candidate: Candidate) {
+  async function runCleanup(
+    candidate: Candidate,
+    verificationBlockedFor: SessionID | undefined,
+  ) {
     const id = candidate.call.sessionID;
     let status: string | undefined;
     try {
@@ -174,14 +192,24 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
       }
       if (!(await currentTurn(candidate)) || disposed) return;
       const run = await startCleanup(id);
-      status = cleanupStatus(await run.completion);
+      status = cleanupStatus(
+        await run.completion,
+        verificationBlockedFor !== undefined,
+      );
     } catch {
       status =
         "blocked. Bundled /deslop could not start. Check the cleanup sidebar; run /deslop uncommitted manually if needed.";
     } finally {
       // The terminal notice can wake Auto and immediately prompt Build again.
       release(candidate);
-      if (status) await report(id, status);
+      if (status) {
+        await report(
+          id,
+          verificationBlockedFor
+            ? `${status} See the Build ${verificationBlockedFor} report for the blocked required checks and their prerequisites. Any requested delivery remains pending.`
+            : status,
+        );
+      }
     }
   }
 
@@ -392,12 +420,14 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
           release(candidate);
           return;
         }
-        if (marker !== "completed") {
+        const verificationBlocked = marker === "verification-blocked";
+        if (marker !== "completed" && !verificationBlocked) {
           release(candidate);
-          await report(
-            id,
-            `blocked. The initial Build ${marker === "blocked" ? "reported a blocker" : (marker ?? "could not be confirmed")}. See its linked report and review any partial edits.`,
-          );
+          const status =
+            marker === "blocked"
+              ? `blocked. Cleanup did not start for Build ${childID} because Build did not confirm development was complete. See that Build report for the prerequisite and review any partial edits.`
+              : `blocked. The initial Build ${marker ?? "could not be confirmed"}. See its linked report and review any partial edits.`;
+          await report(id, status);
           return;
         }
 
@@ -415,15 +445,14 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
           return;
         }
         await ctx.storage.set(key, true);
+        void runCleanup(candidate, verificationBlocked ? childID : undefined);
       } catch {
         release(candidate);
         await report(
           id,
           "blocked. The initial Build or cleanup claim could not be verified. Review the linked Build before running /deslop uncommitted manually.",
         );
-        return;
       }
-      void runCleanup(candidate);
     },
 
     dispose() {
