@@ -19,7 +19,7 @@
 - Prefers `high` reasoning with its [bundled model](../../../README.md#what-it-adds).
 - Unsupported sampling parameters are absent because GPT-6 does not accept them at non-`none` reasoning effort.
 - The bundled color is green.
-- Mode is `primary` so users can select it directly without surfacing it as a subagent.
+- Mode is `all` so users can select it directly and [Auto](auto-agent.md) can delegate to it.
 - OpenCode applies user-configured `agents.brainstorm` fields after the bundled definition.
 - The agent expands the option space, groups useful directions, names tradeoffs and risks, and recommends a starting point when enough context exists.
 - The [shared discovery prompt](../../../src/agents/discovery.ts) delegates retrieval of facts, examples, and constraints to `explore`. `brainstorm` owns the options, tradeoffs, and recommendations. Discovery includes relevant engineering rules and tests when options involve code, planning, or verification.

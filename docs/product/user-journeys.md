@@ -12,14 +12,20 @@
 
 1. Run `pnpm run build` in the checkout.
 2. Start or restart OpenCode. The project's `opencode.json` loads the built package directory.
-3. The plugin provides the [bundled agents and commands](../features/opencode-plugin/index.md), removes native `plan`, and nominates `draft` as the default.
+3. The plugin provides the [bundled agents and commands](../features/opencode-plugin/index.md), removes native `plan`, and nominates Auto as the default.
 
 ## Create A Human-Reviewed Plan
 
-1. A user delegates planning to the `draft` agent.
+1. A user selects Draft or asks Auto for a plan and a review before implementation.
 2. The agent inspects enough repository context to make a concrete plan.
 3. The agent asks a focused question before writing when the requested outcome is materially ambiguous.
 4. The agent writes one plan file under `docs/exec-plans/active/YYYY-MM-DD-slug.md` and does not edit implementation files.
+5. To continue in Auto, the user explicitly approves implementation of the reviewed plan.
+
+## Implement With Auto
+
+1. Ask Auto to implement a change, with a [review checkpoint](../features/opencode-plugin/auto-agent.md#route-a-request) if you want to approve the plan first.
+2. [Follow the build and cleanup](../features/opencode-plugin/auto-agent.md#follow-implementation-and-cleanup). Review the unstaged diff and request any follow-up edits.
 
 ## Initialize Harness Documentation In A Target Repository
 

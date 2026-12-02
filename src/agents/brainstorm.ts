@@ -44,7 +44,7 @@ Provide concise framing, grouped options, tradeoffs/risks, a recommended directi
 
 export const BRAINSTORM_AGENT_CONFIG: BundledAgentConfig = {
   description: BRAINSTORM_AGENT_DESCRIPTION,
-  mode: "primary",
+  mode: "all",
   model: Model.Ref.parse("openai/gpt-6.2-sol#high"),
   color: "#22C55E",
   system: BRAINSTORM_AGENT_PROMPT,

@@ -74,7 +74,7 @@ export async function awaitCleanupResult(
   const text = assistant?.content
     .flatMap((part) => (part.type === "text" ? [part.text] : []))
     .join("\n");
-  switch (resultMarker(text ?? "")) {
+  switch (resultMarker(text ?? "", "Deslop")) {
     case "completed":
       return { status: "succeeded" };
     case "blocked":
@@ -86,14 +86,16 @@ export async function awaitCleanupResult(
   }
 }
 
-function resultMarker(text: string): string | undefined {
-  let marker: string | undefined;
+export function resultMarker(
+  text: string,
+  protocol: "Deslop" | "Auto build",
+): string | undefined {
+  const prefix = `${protocol} result: `;
+  const lines = text.split(/\r?\n/);
+  const lastNonblank = lines.findLastIndex((line) => line.trim());
   let fence: string | undefined;
-  for (const line of text.split(/\r?\n/)) {
-    if (marker) {
-      if (line.trim()) return undefined;
-      continue;
-    }
+  let quoted = false;
+  for (const [index, line] of lines.entries()) {
     const delimiter = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (delimiter?.[1]) {
       if (!fence) fence = delimiter[1];
@@ -101,9 +103,12 @@ function resultMarker(text: string): string | undefined {
         fence = undefined;
       continue;
     }
-    if (!fence) {
-      marker = /^Deslop result: (completed|blocked|failed)$/.exec(line)?.[1];
+    if (!line.trim()) quoted = false;
+    else if (/^ {0,3}>/.test(line)) quoted = true;
+    if (!fence && !quoted && line.startsWith(prefix)) {
+      const result = line.slice(prefix.length);
+      if (result === "completed" || result === "blocked" || result === "failed")
+        return index === lastNonblank ? result : undefined;
     }
   }
-  return marker;
 }

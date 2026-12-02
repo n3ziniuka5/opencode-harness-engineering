@@ -22,13 +22,15 @@ See the [architecture docs](docs/architecture/index.md) for detailed boundaries,
 
 - Local OpenCode loading uses `opencode.json`, which points to the built package directory with `./`.
 - The transforms replace bundled definitions and register command executors. The [plugin contracts](docs/architecture/api-contracts.md) describe defaults, precedence, and dispatch.
+- [Auto's handoff](docs/architecture/boundaries.md#agent-boundary) spans the routing model, native subagents, and server-side cleanup.
 
 ## Source Layout
 
 - `src/index.ts`: plugin entrypoint, transform registration, and exports.
 - `src/tui.tsx`, `src/deslop-progress-rpc.ts`: right-sidebar contribution and its shared progress contract.
-- `src/agents/ask.ts`: `ask` primary answer agent prompt, model, permissions, and OpenCode agent config.
-- `src/agents/brainstorm.ts`: `brainstorm` primary ideation agent prompt, model, permissions, and OpenCode agent config.
+- `src/agents/auto.ts`, `src/agents/auto-run.ts`: Auto routing prompt, initial Build confirmation, and automatic cleanup handoff.
+- `src/agents/ask.ts`: `ask` answer agent prompt, model, permissions, and OpenCode agent config.
+- `src/agents/brainstorm.ts`: `brainstorm` ideation agent prompt, model, permissions, and OpenCode agent config.
 - `src/agents/discovery.ts`: shared discovery prompt section used by `ask`, `brainstorm`, `build`, `draft`, and the cleanup commands.
 - `src/agents/explore.ts`: `explore` subagent prompt, model, read-only permissions, and OpenCode agent config.
 - `src/agents/draft.ts`: `draft` agent prompt and OpenCode agent config.
@@ -42,8 +44,8 @@ See the [architecture docs](docs/architecture/index.md) for detailed boundaries,
 
 - `explore` retrieves and cites evidence without editing or making recommendations.
 - `ask` answers from evidence, `brainstorm` develops options and tradeoffs, and `draft` writes plans for human review. The primary agent owns interpretation and decisions when it delegates retrieval to `explore`.
-- `draft` is the proposed default and can edit dated active plans without approval. The plugin removes native `plan`.
-- The agent transform gives native `build` a default color and adds shared discovery guidance and test-selection guidance to its active instructions. OpenCode still supplies the base system prompt and enforces delegation permissions and depth.
+- `auto` is the bundled default. `draft` can edit dated active plans without approval. The plugin removes native `plan`.
+- The agent transform gives native `build` a default color and model, makes it selectable and delegable, and adds discovery and test-selection guidance to its active instructions. OpenCode supplies the base system prompt and enforces delegation permissions and depth.
 
 See the [agent feature docs](docs/features/opencode-plugin/index.md) and [security posture](docs/engineering/security.md#current-posture) for behavior and permissions.
 

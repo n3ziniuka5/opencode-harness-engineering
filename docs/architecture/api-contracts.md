@@ -18,13 +18,13 @@ Source of truth: `src/index.ts` and `src/agents/`. See the [agent feature docs](
 
 [`explore`](../features/opencode-plugin/explore-agent.md) is a read-only subagent. It returns source matches, limitations, and a scope handoff where needed; the caller owns analysis and judgment. Registration replaces OpenCode's native `explore` where present.
 
-[`ask`](../features/opencode-plugin/ask-agent.md) is a primary answer agent with a purple color. Its permissions allow retrieval and `explore` delegation, and ask for edits, other delegation, and unspecified actions.
+Both server entrypoints export `AUTO_AGENT_NAME`, `AUTO_AGENT_DESCRIPTION`, `AUTO_AGENT_PROMPT`, and `AUTO_AGENT_CONFIG`.
 
-[`brainstorm`](../features/opencode-plugin/brainstorm-agent.md) is a primary ideation agent with a green color and the same permissions as `ask`.
+[`ask`](../features/opencode-plugin/ask-agent.md) and [`brainstorm`](../features/opencode-plugin/brainstorm-agent.md) are directly selectable and delegable (`mode: all`). See the [permission defaults](../engineering/security.md#current-posture).
 
 [`draft`](../features/opencode-plugin/draft-agent.md) is the planning agent with an orange color. Plans distinguish documentation governance to read first from candidate files to evaluate. Deprecated `PLAN_AGENT_NAME`, `PLAN_AGENT_DESCRIPTION`, and `PLAN_AGENT_CONFIG` remain aliases of the corresponding `DRAFT_AGENT_*` exports. Use `DRAFT_AGENT_PROMPT`; `PLAN_AGENT_PROMPT` is not exported.
 
-The transform removes native `plan` and nominates `draft` as the default. It supplies a blue `build` color and appends discovery and test-selection guidance to `build.instructions`, with a blank line after any existing active text. For a `{ selected, unselected }` pair, only `selected` changes. The transform leaves `build.system`, model, mode, and permissions intact.
+The transform removes native `plan`, nominates `auto`, and places `auto` and `draft` at the front of the registry. OpenCode promotes the effective default ahead of that order. The transform sets native `build` to mode `all`, supplies a blue color and `openai/gpt-6.2-sol#high` preference, and appends discovery and test-selection guidance to `build.instructions`. For a `{ selected, unselected }` pair, only `selected` changes. Build retains its native system prompt and permissions.
 
 Config-backed `agents` fields, permissions, and `default_agent` apply afterward. OpenCode owns delegation depth (`experimental.subagent_depth`, default `1`), including explicit values such as `0`.
 
@@ -32,11 +32,11 @@ Config-backed `agents` fields, permissions, and `default_agent` apply afterward.
 
 Source of truth: `src/commands/` and the [command feature docs](../features/opencode-plugin/index.md). OpenCode applies `commands` entries and local command Markdown after bundled registrations, so a same-name command overrides the bundled executor.
 
-`/init-harness-engineering` inserts raw user focus literally at `$ARGUMENTS` and inherits the session agent and model.
+`/init-harness-engineering` inserts raw user focus literally at `$ARGUMENTS` and submits to the current session.
 
 The cleanup executors trim input and validate it against the [shared mode rules](../features/opencode-plugin/deslop-command.md#select-a-scope). Invalid input yields `Usage: /<command> [uncommitted|branch|full]` before any session calls.
 
-Once the scope is resolved, the executor admits the first child prompt before returning. The child uses the parent's model; the executor forwards attachments and delivery and ends the prompt with a concrete mode line. Before advancing `/deslop`, the runner waits for the child, then checks the recorded outcome and the last assistant message. Both must indicate success: the message must end with the plain-text marker `Deslop result: completed`.
+Once the scope is resolved, the executor admits the first child prompt before returning. The child uses the parent's model; the executor forwards attachments and delivery and ends the prompt with a concrete mode line. Before advancing `/deslop`, the runner waits for the child, then checks the recorded outcome and the last assistant message. Both must indicate success: the message must end with the plain-text marker `Deslop result: completed`. [Auto's automatic cleanup](../features/opencode-plugin/auto-agent.md#follow-implementation-and-cleanup) calls the runner directly, outside slash-command resolution.
 
 Both server entrypoints export the `DESLOP_DOCS_COMMAND_*`, `DESLOP_TESTS_COMMAND_*`, and `DESLOP_COMPLEXITY_COMMAND_*` name, description, template, and config constants. The old `DOCS_CLEANUP_COMMAND_*` and `TESTS_CLEANUP_COMMAND_*` export names remain aliases; they do not register additional slash commands.
 

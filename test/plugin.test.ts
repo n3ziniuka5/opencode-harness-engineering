@@ -34,12 +34,21 @@ describe("harness agents plugin", () => {
     assert.equal(plugin.id, "n3ziniuka5.opencode-harness-engineering");
     assert.equal(PLUGIN_ID, plugin.id);
     assert.equal("server" in pluginExports, false);
+    assert.equal(pluginExports.AUTO_AGENT_NAME, "auto");
+    assert.equal(
+      pluginExports.AUTO_AGENT_CONFIG.description,
+      pluginExports.AUTO_AGENT_DESCRIPTION,
+    );
+    assert.equal(
+      pluginExports.AUTO_AGENT_CONFIG.system,
+      pluginExports.AUTO_AGENT_PROMPT,
+    );
     assert.equal(PLAN_AGENT_NAME, "draft");
     assert.equal(PLAN_AGENT_CONFIG, DRAFT_AGENT_CONFIG);
     assert.equal(PLAN_AGENT_DESCRIPTION, DRAFT_AGENT_DESCRIPTION);
   });
 
-  it("nominates draft, removes plan, and adds build discovery guidance and color", async () => {
+  it("nominates Auto, puts Draft next, and preserves native agent definitions", async () => {
     const { agents: apply } = await setupPlugin();
     const build = defaultAgent("build");
     build.system = "custom build system";
@@ -51,7 +60,13 @@ describe("harness agents plugin", () => {
     const originalUnrelated = structuredClone(unrelated);
 
     const { agents, nominated } = apply(build, defaultAgent("plan"), unrelated);
-    assert.equal(nominated, "draft");
+    assert.equal(nominated, "auto");
+    assert.deepEqual([...agents.keys()].slice(0, 4), [
+      "auto",
+      "draft",
+      "build",
+      "unrelated",
+    ]);
     assert.equal(agents.has("plan"), false);
     const transformedBuild = agents.get("build");
     assert.ok(transformedBuild);
@@ -60,6 +75,8 @@ describe("harness agents plugin", () => {
     assert.deepEqual(buildSettings, {
       ...originalBuild,
       color: "#3B82F6",
+      mode: "all",
+      model: Model.Ref.parse("openai/gpt-6.2-sol#high"),
     });
     assert.deepEqual(agents.get("unrelated"), originalUnrelated);
   });
@@ -120,12 +137,12 @@ describe("harness agents plugin", () => {
   for (const { id, mode, model } of [
     {
       id: "ask",
-      mode: "primary",
+      mode: "all",
       model: "gpt-6.2-sol",
     },
     {
       id: "brainstorm",
-      mode: "primary",
+      mode: "all",
       model: "gpt-6.2-sol",
     },
     {
@@ -175,6 +192,24 @@ describe("harness agents plugin", () => {
     });
   }
 
+  it("registers Auto with the routing model and a limited tool set", async () => {
+    const fixture = await setupPlugin();
+    const auto = fixture.agents().agents.get("auto");
+    assert.ok(auto?.system);
+    assert.equal(auto.name, "Auto");
+    assert.equal(auto.mode, "primary");
+    assert.equal(auto.color, "#14B8A6");
+    assert.deepEqual(auto.model, Model.Ref.parse("openai/gpt-6.2-astra#high"));
+    for (const target of ["ask", "brainstorm", "draft", "build"])
+      assert.equal(permission(auto, "subagent", target), "allow");
+    for (const target of ["explore", "general", "plan"])
+      assert.equal(permission(auto, "subagent", target), "deny");
+    assert.equal(permission(auto, "read", "plans/ship.md"), "allow");
+    assert.equal(permission(auto, "skill", "repository-guide"), "allow");
+    assert.equal(permission(auto, "question"), "allow");
+    assert.equal(permission(auto, "shell", "git status"), "deny");
+  });
+
   it("allows external package caches without approving their parents or similar paths", async () => {
     const { agents: apply } = await setupPlugin();
     const { agents } = apply();
@@ -223,12 +258,12 @@ describe("harness agents plugin", () => {
     const { agents: apply } = await setupPlugin();
     const { agents } = apply();
     const plan = "docs/exec-plans/active/2026-11-29-port.md";
-    for (const id of ["ask", "brainstorm", "explore"]) {
+    for (const id of ["auto", "ask", "brainstorm", "explore"]) {
       const agent = agents.get(id);
       assert.ok(agent);
       assert.equal(
         permission(agent, "edit", plan),
-        id === "explore" ? "deny" : "ask",
+        id === "explore" || id === "auto" ? "deny" : "ask",
       );
     }
     const draft = agents.get("draft");

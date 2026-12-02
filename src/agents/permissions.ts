@@ -5,7 +5,8 @@ import type { Agent } from "@opencode/plugin";
 export type BundledAgentConfig = Required<
   Pick<Agent.Info, "description" | "mode" | "model" | "system" | "permissions">
 > &
-  Pick<Agent.Info, "color">;
+  Pick<Agent.Info, "color"> &
+  Partial<Pick<Agent.Info, "name">>;
 
 const packageDirectories = [
   // JavaScript and TypeScript: npm, pnpm, Yarn, Bun.

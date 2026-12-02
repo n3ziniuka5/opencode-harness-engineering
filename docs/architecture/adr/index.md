@@ -9,6 +9,7 @@ ADR files preserve durable decisions, context, tradeoffs, and consequences. Do n
 | [`2026-05-09-opencode-server-plugin-bundle.md`](2026-05-09-opencode-server-plugin-bundle.md) | Superseded decision to package this repository as an OpenCode server plugin bundle with config-registered agents and commands. | You need historical context for the original package shape and plugin id. |
 | [`2026-05-31-npm-release-automation-and-package-identity.md`](2026-05-31-npm-release-automation-and-package-identity.md) | Current decision for npm package identity, plugin id, Release Please, and npm Trusted Publishing. | You are changing package identity, release automation, or publishing setup. |
 | [`2026-11-29-opencode-v2-plugin.md`](2026-11-29-opencode-v2-plugin.md) | One host major per plugin major, with OpenCode v2 owning config precedence. | You are changing SDK integration, compatibility, or registration order. |
+| [`2026-12-01-auto-agent-orchestration.md`](2026-12-01-auto-agent-orchestration.md) | Native specialist delegation and an at-most-once cleanup claim. | You are changing Auto's handoff, settlement, or persistence. |
 
 ## Naming
 

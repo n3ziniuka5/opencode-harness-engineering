@@ -1,17 +1,21 @@
 # OpenCode Agents for Harness Engineering
 
-This OpenCode plugin adds agents for exploring, answering questions, brainstorming, and drafting implementation plans. It also provides commands to set up and compact repository documentation, consolidate test coverage, and simplify implementation code.
+This OpenCode plugin routes requests through specialist agents and takes clear implementation requests from planning through cleanup. It also provides commands to set up documentation, consolidate test coverage, and simplify code.
 
 ## What It Adds
 
+**Use Auto by default.** Describe what you want and Auto will choose the right specialist.
+
 | Agent | Use it for | Preferred model |
 | ----- | ---------- | ----------- |
-| `explore` | Read-only search across code, docs, and the web, with precise citations. | `openai/gpt-6-luna` |
+| [`auto`](docs/features/opencode-plugin/auto-agent.md) | Delegate to Ask, Brainstorm, Draft, or Build and coordinate the result. | `openai/gpt-6.2-astra` |
+| `draft` | Writing implementation plans for human review in `docs/exec-plans/active/`. | `openai/gpt-6.2-sol` |
 | `ask` | Concise, evidence-backed answers and reviews. | `openai/gpt-6.2-sol` |
 | `brainstorm` | Weighing practical options and tradeoffs before implementation. | `openai/gpt-6.2-sol` |
-| `draft` | Writing implementation plans for human review in `docs/exec-plans/active/`. | `openai/gpt-6.2-sol` |
+| `build` | Implement and verify changes with OpenCode's native Build agent. | `openai/gpt-6.2-sol` |
+| `explore` | Read-only search across code, docs, and the web, with precise citations. | `openai/gpt-6-luna` |
 
-All four agents prefer the `high` reasoning variant. An explicitly selected session model takes precedence.
+These preferences use the `high` reasoning variant. An explicit session selection overrides the standalone preference. See [Auto's model selection](docs/features/opencode-plugin/auto-agent.md#follow-implementation-and-cleanup) for delegated Build and cleanup.
 
 ## Harness-Engineering Posture
 
@@ -25,7 +29,7 @@ The plugin nudges repositories toward the practices described in OpenAI's [Harne
 
 ## Install From npm
 
-For OpenCode `>=2.4.2 <3`, use the plugin's `2.x` line. Add the plugin under `plugins` in `~/.config/opencode/opencode.json` and set `experimental.subagent_depth` to `3` to enable nested delegation. Keep your existing value if it is higher than `3`.
+For OpenCode `>=2.4.2 <3`, use the plugin's `2.x` line. Add the plugin under `plugins` in `~/.config/opencode/opencode.json` and set `experimental.subagent_depth` to `3` for [Auto's nested delegation](#configure-subagent-depth). Keep your existing value if it is higher than `3`.
 
 ```json
 {
@@ -54,19 +58,23 @@ On OpenCode v1, restart OpenCode after updating `plugin`.
 
 ### Choose an agent
 
-The plugin removes native `plan` and nominates `draft` as the default. Your `default_agent` takes precedence. Remove a stale `default_agent: "plan"` to use `draft`; OpenCode can fall back to `build` when the configured agent is unavailable. You can switch to `ask` or `brainstorm` as you would with any primary agent.
+When Auto is the default, the agent cycle starts with teal Auto, then Draft. Set `"default_agent": "draft"` to start with Draft instead. The plugin removes native `plan`; replace a stale `default_agent: "plan"` with your preferred agent.
 
-Primary agents can delegate evidence retrieval to `explore` while retaining responsibility for analysis, recommendations, decisions, and the final response. For implementation tasks that need substantial discovery, OpenCode's built-in `build` agent is prompted to delegate focused searches and run independent ones in parallel. Build is also prompted to reuse existing test coverage and add or extend tests only for meaningful gaps. It keeps its system prompt and permissions.
+See [how to ask Auto to plan or implement a change](docs/features/opencode-plugin/auto-agent.md#route-a-request).
+
+You can still select Ask, Brainstorm, Draft, or Build directly. Native Build keeps its system prompt and permissions.
 
 ### Set up repository documentation
 
-Run `/init-harness-engineering` in the target repository to have the session agent create or update a documentation scaffold. The command keeps the session model and treats optional focus text literally.
+Run [`/init-harness-engineering`](docs/features/opencode-plugin/init-harness-engineering-command.md) in the target repository to create or update a documentation scaffold. Add optional focus text to tell the agent what to emphasize.
 
 Keep the documentation under the repository's `docs/` directory. You can customize its structure and style as long as agents have a way to find the context they need, such as through `index.md` files.
 
 ### Run all cleanup passes
 
-Run `/deslop [uncommitted|branch|full]` in a Git worktree to clean up tests, implementation, and docs in that order. The terminal's right sidebar shows progress. Review the unstaged edits and child reports when the run finishes. See the [`/deslop` reference](docs/features/opencode-plugin/deslop-command.md) for mode selection, permissions, and cancellation.
+See [automatic cleanup in Auto](docs/features/opencode-plugin/auto-agent.md#follow-implementation-and-cleanup) for when cleanup runs on its own and what it includes.
+
+To run cleanup yourself, use `/deslop [uncommitted|branch|full]` in a Git worktree. It cleans up tests, implementation, and docs in that order. The terminal's right sidebar shows progress. Review the unstaged edits and child reports when the run finishes. See the [`/deslop` reference](docs/features/opencode-plugin/deslop-command.md) for mode selection, permissions, and cancellation.
 
 You can also run one pass on its own:
 
@@ -76,7 +84,9 @@ You can also run one pass on its own:
 
 ### Configure subagent depth
 
-If `experimental.subagent_depth` is omitted, OpenCode v2 defaults to `1`. Use at least `2` when running a cleanup command from the main session so its `build` child can delegate to `explore`. A depth of `0` disables tool-based subagent delegation. Agent permissions still apply independently.
+Set `experimental.subagent_depth` to `3` in your OpenCode config. Auto delegates to a specialist like Draft or Build, which can then delegate research to Explore. A depth of `2` covers that typical chain; `3` leaves room for future workflows.
+
+OpenCode v2 defaults to `1`, and the plugin cannot change this setting for you. A depth of `0` disables tool-based subagent delegation. Agent permissions still apply independently.
 
 ## Model and Prompt Defaults
 
@@ -84,7 +94,7 @@ All bundled agents prefer OpenAI models. Use OpenCode's `agents` config to overr
 
 Agent configs omit sampling parameters that GPT-6 does not support at non-`none` effort.
 
-The prompts are reviewed against OpenAI's public GPT-6 prompting guidance. Primary agents explicitly prioritize user instructions over skill guidance and identify skill instructions that make them pause or diverge; broader prompt changes should follow evaluations or observed failures.
+The prompts are reviewed against OpenAI's public GPT-6 prompting guidance. Broader prompt changes should follow evaluations or observed failures.
 
 Use OpenCode's normal OpenAI authentication with access to the [models listed above](#what-it-adds). The plugin does not fall back when a configured model is unavailable.
 

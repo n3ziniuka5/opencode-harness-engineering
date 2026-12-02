@@ -16,6 +16,7 @@
 - Command id is `init-harness-engineering` and OpenCode surfaces it as `/init-harness-engineering`.
 - A same-name JSON or Markdown command takes precedence.
 - The bundled command keeps the session agent and model and uses the agent's normal permissions.
+- [Auto](auto-agent.md) delegates the scaffold task to Build without a plan or automatic cleanup.
 - It inserts arguments literally at `$ARGUMENTS` as user-provided focus, constraints, or requested emphasis, without shell or positional-argument expansion.
 - The command is prompt-only; plugin initialization performs no filesystem inspection or writes.
 - The prompt requires scanning high-signal repository context before writing docs.
