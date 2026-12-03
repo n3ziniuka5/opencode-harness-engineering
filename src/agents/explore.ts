@@ -73,7 +73,7 @@ Scope handoff:
 export const EXPLORE_AGENT_CONFIG: BundledAgentConfig = {
   description: EXPLORE_AGENT_DESCRIPTION,
   mode: "subagent",
-  model: Model.Ref.parse("openai/gpt-6-luna#high"),
+  model: Model.Ref.parse("openai/gpt-6-luna-fast#high"),
   system: EXPLORE_AGENT_PROMPT,
   permissions: [
     { action: "*", resource: "*", effect: "deny" },

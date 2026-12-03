@@ -13,7 +13,7 @@ This OpenCode plugin routes requests through specialist agents and takes clear i
 | `ask` | Concise, evidence-backed answers and reviews. | `openai/gpt-6.2-sol` |
 | `brainstorm` | Weighing practical options and tradeoffs before implementation. | `openai/gpt-6.2-sol` |
 | `build` | Implement and verify changes with OpenCode's native Build agent. | `openai/gpt-6.2-sol` |
-| `explore` | Read-only search across code, docs, and the web, with precise citations. | `openai/gpt-6-luna` |
+| `explore` | Read-only search across code, docs, and the web, with precise citations. | `openai/gpt-6-luna-fast` |
 
 These preferences use the `high` reasoning variant. An explicit session selection overrides the standalone preference. See [Auto's model selection](docs/features/opencode-plugin/auto-agent.md#follow-implementation-and-cleanup) for delegated Build and cleanup.
 

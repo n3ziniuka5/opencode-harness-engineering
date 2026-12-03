@@ -121,6 +121,7 @@ describe("harness agents plugin", () => {
     assert.deepEqual(first.request.headers, {});
     assert.equal(permission(first, "execute"), "deny");
     assert.ok(first.model && first.permissions[0]);
+    const originalModelID = first.model.id;
     first.model.id = Model.ID.make("modified");
     first.permissions[0].effect = "allow";
     first.permissions.push({ action: "edit", resource: "*", effect: "allow" });
@@ -128,7 +129,7 @@ describe("harness agents plugin", () => {
 
     const fresh = apply().agents.get("explore");
     assert.ok(fresh);
-    assert.equal(fresh.model?.id, "gpt-6-luna");
+    assert.equal(fresh.model?.id, originalModelID);
     assert.equal(permission(fresh, "execute"), "deny");
     assert.equal(permission(fresh, "edit", "README.md"), "deny");
     assert.deepEqual(fresh.request.headers, {});
@@ -153,7 +154,7 @@ describe("harness agents plugin", () => {
     {
       id: "explore",
       mode: "subagent",
-      model: "gpt-6-luna",
+      model: "gpt-6-luna-fast",
     },
   ]) {
     it(`registers ${id} with its preferred model, system, and tool boundaries`, async () => {
