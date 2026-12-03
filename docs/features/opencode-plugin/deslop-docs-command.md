@@ -8,7 +8,9 @@ The command uses the [shared Git scope](deslop-command.md#select-a-scope). A dir
 
 In diff modes, cleanup starts with affected prose. It can edit unchanged regions of the same document as needed to complete that cleanup, such as merging changed prose into an existing section or updating a table of contents. Unrelated prose and wholly unchanged docs stay out of scope. New docs are eligible throughout. Run `full` explicitly when you want to review untouched docs too.
 
-Cleanup identifies the canonical doc for overlapping topics and consolidates useful material there when the destination is in scope. It removes filler, duplication, and details the intended reader can easily find in code. Keep usage guidance, rationale, non-obvious constraints, and operational details that readers need from the docs.
+Cleanup identifies the canonical doc for overlapping topics and consolidates useful material there when the destination is in scope. It removes filler, duplication, and details the intended reader can easily find in code. Keep usage guidance, rationale, non-obvious constraints, and operational details that readers need from the docs, including recurring deployment or recovery procedures.
+
+Cleanup assumes each change rolls out on merge. Within scope, it removes one-off rollout, migration, cutover, and temporary compatibility notes without checking deployment status. When those notes contain lasting guidance, keep it and use the source to describe the resulting behavior.
 
 Cleanup can delete an eligible file when it is fully redundant or no longer serves a purpose and its unique useful material has been preserved. In diff modes, deleting a pre-existing file must follow from cleaning up affected prose without removing unrelated material. Required files and sections stay. Add links only where readers need them or local guidance requires them. Update needed references and remove obsolete ones; skip removal if it would break references outside the editable scope.
 
