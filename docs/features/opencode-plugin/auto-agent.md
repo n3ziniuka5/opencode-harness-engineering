@@ -22,9 +22,14 @@ Generated plans are under `docs/exec-plans/active/`; you can name an existing Ma
 
 Auto's [routing model preference](../../../README.md#what-it-adds) follows OpenCode's agent and session overrides. Its Build handoffs and the automatic cleanup passes require `openai/gpt-6.2-sol#high`, including resumed Build children. Standalone Build and manual cleanup keep OpenCode's normal model precedence.
 
-Auto attempts the bundled [`/deslop uncommitted`](deslop-command.md) sequence at most once per parent session, after it confirms that a fresh Build child successfully completed an `implement <path>` handoff. The plan can come from Draft or already exist. The scope includes pre-existing uncommitted edits and stays `uncommitted` even on a clean default branch. The sidebar reports progress and the parent receives a terminal status.
+Auto attempts the bundled [`/deslop uncommitted`](deslop-command.md) sequence at most once per parent session, for a fresh Build child given an `implement <path>` handoff. The plan can come from Draft or already exist. The scope includes pre-existing uncommitted edits and stays `uncommitted` even on a clean default branch. The sidebar reports progress and the parent receives a terminal status.
 
-Edits stay unstaged by default. If you ask for implementation and a commit, Auto hands the commit to Build after cleanup succeeds so it includes the cleaned changes. The same sequencing applies to a requested push, publish, or deploy of the new work.
+Cleanup starts only when the plugin confirms the child and one of these outcomes on the last line of its native report:
+
+- `Auto build result: completed`: Development and required verification are complete. After `Auto cleanup status: complete.`, Auto sends any still-requested commit, push, publish, or deploy to Build.
+- `Auto build result: verification-blocked`: Development is complete, but a missing prerequisite prevented required checks from finishing. Successful cleanup produces `Auto cleanup status: complete with verification blocked.` with a reference to the Build report. Auto summarizes passed and outstanding checks separately and leaves any requested delivery pending. Address the missing prerequisites and required checks in a user-directed follow-up.
+
+Edits stay unstaged by default. A `blocked` or `failed` Build result, or an unconfirmed outcome, does not start cleanup.
 
 If cleanup fails, is interrupted, or cannot be confirmed, Auto reports the blocker and leaves any requested delivery pending. Review partial edits and use `/deslop uncommitted` manually if needed. Later review edits go to Build without starting another cleanup.
 

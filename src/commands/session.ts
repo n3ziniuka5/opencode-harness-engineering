@@ -107,7 +107,12 @@ export function resultMarker(
     else if (/^ {0,3}>/.test(line)) quoted = true;
     if (!fence && !quoted && line.startsWith(prefix)) {
       const result = line.slice(prefix.length);
-      if (result === "completed" || result === "blocked" || result === "failed")
+      if (
+        result === "completed" ||
+        result === "blocked" ||
+        result === "failed" ||
+        (protocol === "Auto build" && result === "verification-blocked")
+      )
         return index === lastNonblank ? result : undefined;
     }
   }

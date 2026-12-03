@@ -17,6 +17,8 @@ const buildModel = "openai/gpt-6.2-sol#high";
 const args = "implement docs/exec-plans/active/2026-12-01-feature.md";
 const prefix = "You are a subagent spawned by another session.\n";
 const completed = "Implemented and verified.\nAuto build result: completed";
+const verificationBlocked =
+  "Development is complete and local unit checks passed. The required release smoke test needs access to the build artifact.\n\nAuto build result: verification-blocked";
 const pending = (fixture: Fixture) =>
   fixture.onIdle({ sessionID, background: [] });
 
@@ -75,11 +77,14 @@ async function admit(
 
 async function initialBuild(
   fixture: Fixture,
-  options?: Parameters<typeof admit>[2] & { prompt?: string },
+  options?: Parameters<typeof admit>[2] & {
+    prompt?: string;
+    userText?: string;
+  },
 ) {
   await fixture.session.prompt({
     sessionID,
-    text: "I approve implementing the reviewed plan.",
+    text: options?.userText ?? "I approve implementing the reviewed plan.",
   });
   const request = call(fixture, options?.prompt);
   await fixture.toolHooks["execute.before"]?.(request);
@@ -89,6 +94,20 @@ async function initialBuild(
 function completeBuild(fixture: Fixture, id: string, text = completed) {
   fixture.complete(id, { outcome: "succeeded", text });
   fixture.nativeReport(id, text);
+}
+
+async function finishCleanup(fixture: Fixture) {
+  for (const [index, command] of ["tests", "complexity", "docs"].entries()) {
+    const prompt = await fixture.whenAdmitted(index + 2);
+    const create = fixture.calls.findLast((entry) => entry.type === "create");
+    assert.ok(create);
+    assert.equal(create.input.title, `/deslop-${command}`);
+    assert.deepEqual(create.input.model, sessionModel);
+    assert.equal(create.input.parentID, sessionID);
+    assert.match(prompt.text, /cleanup mode: uncommitted$/);
+    assert.equal(fixture.synthetic.length, 0);
+    fixture.complete(prompt.sessionID);
+  }
 }
 
 it("cleans up a verified Build on Sol and allows a commit handoff as soon as cleanup reports completion", async (t) => {
@@ -121,18 +140,7 @@ it("cleans up a verified Build on Sol and allows a commit handoff as soon as cle
   completeBuild(fixture, child.id);
   await Promise.all([pending(fixture), pending(fixture)]);
 
-  for (const [index, command] of ["tests", "complexity", "docs"].entries()) {
-    const prompt = await fixture.whenAdmitted(index + 2);
-    const create = fixture.calls
-      .filter((entry) => entry.type === "create")
-      .find((entry) => entry.input.title === `/deslop-${command}`);
-    assert.ok(create);
-    assert.deepEqual(create.input.model, sessionModel);
-    assert.equal(create.input.parentID, sessionID);
-    assert.match(prompt.text, /cleanup mode: uncommitted$/);
-    assert.equal(fixture.synthetic.length, 0);
-    fixture.complete(prompt.sessionID);
-  }
+  await finishCleanup(fixture);
   assert.match(
     (await fixture.whenSynthetic).text,
     /^Auto cleanup status: complete\./,
@@ -233,14 +241,80 @@ it("requires a native report from the admitted Build after its own final result"
   assert.equal(fixture.storage.size, 0);
 });
 
-for (const scenario of [
-  {
-    name: "blocked",
+it("cleans up once after completed development with blocked verification and leaves delivery pending", async (t) => {
+  const fixture = await setupPlugin({ parentAgent: "auto" });
+  t.after(fixture.dispose);
+  const { child } = await initialBuild(fixture, {
+    userText: "Implement the reviewed plan and commit the verified changes.",
+  });
+  completeBuild(fixture, child.id, verificationBlocked);
+
+  await Promise.all([pending(fixture), pending(fixture)]);
+  assert.deepEqual([...fixture.storage.values()], [true]);
+  await finishCleanup(fixture);
+  const notice = await fixture.whenSynthetic;
+  assert.match(
+    notice.text,
+    /^Auto cleanup status: complete with verification blocked\./,
+  );
+  assert.match(notice.text, /All three uncommitted cleanup passes finished/);
+  assert.ok(notice.text.includes(`Build ${child.id} report`));
+  assert.match(notice.text, /requested delivery remains pending/);
+  assert.doesNotMatch(notice.text, /access to the build artifact/);
+
+  await pending(fixture);
+  assert.equal(fixture.synthetic.length, 1);
+  assert.equal(
+    fixture.calls.filter((entry) => entry.type === "create").length,
+    4,
+  );
+  assert.equal(fixture.permissions.length, 1);
+});
+
+it("reports a blocked Build without starting cleanup even when its prose says development is complete", async (t) => {
+  const fixture = await setupPlugin({ parentAgent: "auto" });
+  t.after(fixture.dispose);
+  const { child } = await initialBuild(fixture);
+  const reportDetails = [
+    "Development is complete and local unit checks passed.",
+    "The required release smoke test needs access to the build artifact.",
+  ];
+  const text = [...reportDetails, "", "Auto build result: blocked"].join("\n");
+  fixture.complete(child.id, {
     outcome: "succeeded",
-    text: "Auto build result: blocked",
-    report: "completed",
-    status: /blocked/,
-  },
+    text,
+    earlierText: completed,
+  });
+  fixture.nativeReport(child.id, text, "completed");
+
+  await pending(fixture);
+  const [notice] = fixture.synthetic;
+  assert.ok(notice);
+  assert.equal(notice.sessionID, sessionID);
+  assert.equal(notice.description, "Auto cleanup status");
+  assert.match(notice.text, /^Auto cleanup status: blocked\./);
+  assert.ok(
+    notice.text.includes(`Cleanup did not start for Build ${child.id}`),
+  );
+  assert.match(
+    notice.text,
+    /because Build did not confirm development was complete/,
+  );
+  assert.match(notice.text, /See .*Build report for the prerequisite/);
+  for (const detail of reportDetails) assert.ok(!notice.text.includes(detail));
+
+  await pending(fixture);
+  assert.equal(fixture.synthetic.length, 1);
+  assert.equal(await fixture.snapshot(), null);
+  assert.equal(fixture.storage.size, 0);
+  assert.equal(
+    fixture.calls.filter((entry) => entry.type === "create").length,
+    1,
+  );
+  assert.equal(fixture.permissions.length, 0);
+});
+
+for (const scenario of [
   {
     name: "interrupted",
     outcome: "interrupted",
@@ -265,7 +339,14 @@ for (const scenario of [
   {
     name: "quoted continuation",
     outcome: "succeeded",
-    text: "> An example marker:\nAuto build result: completed",
+    text: "> An example marker:\nAuto build result: verification-blocked",
+    report: "completed",
+    status: /could not be confirmed/,
+  },
+  {
+    name: "conflicting verification markers",
+    outcome: "succeeded",
+    text: `${verificationBlocked}\n${completed}`,
     report: "completed",
     status: /could not be confirmed/,
   },
@@ -292,9 +373,10 @@ for (const scenario of [
       scenario.report,
     );
     await pending(fixture);
-    assert.match((await fixture.whenSynthetic).text, scenario.status);
-    assert.equal(await fixture.snapshot(), null);
     assert.equal(fixture.storage.size, 0);
+    assert.equal(await fixture.snapshot(), null);
+    assert.equal(fixture.synthetic.length, 1);
+    assert.match(fixture.synthetic[0]?.text ?? "", scenario.status);
   });
 }
 

@@ -14,7 +14,7 @@
 - The npm package exposes `.` and `./server` to the built plugin entrypoint.
 - The plugin configures `explore` as a read-only discovery subagent, `ask` as an evidence-backed answer agent, `brainstorm` as an option-generation agent, and `draft` as the human-reviewed planning agent, including explicit GPT-6 model and `high` variant values while omitting unsupported sampling parameters.
 - The plugin removes native `plan` and nominates Auto as the default. An explicit `default_agent` takes precedence, and Draft remains directly selectable for plan-first work.
-- [Auto](../features/opencode-plugin/auto-agent.md) waits at requested approval checkpoints, sends standalone operations directly to Build, and attempts automatic cleanup at most once per session. A commit requested with implementation follows successful cleanup.
+- [Auto](../features/opencode-plugin/auto-agent.md) waits at requested approval checkpoints, sends standalone operations directly to Build, and attempts automatic cleanup at most once per session. Delivery requested with implementation requires both successful verification and successful cleanup.
 - The plugin replaces native definitions for its bundled agents. OpenCode applies user agent and slash command overrides afterward.
 - Plugin setup does not access the network or filesystem, run shell commands, or read the environment. Bundled permissions use the user's home directory to scope package-cache access.
 - Plugin options are treated as untrusted input if future options are added.
