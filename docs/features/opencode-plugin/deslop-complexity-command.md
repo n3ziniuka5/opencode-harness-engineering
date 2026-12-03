@@ -22,6 +22,8 @@ For each refactor, identify what a reader no longer has to track, such as an avo
 
 Preserve observable behavior, including relevant errors, side effects, and ordering, and external contracts such as HTTP APIs and CLI behavior. For code interfaces, preserve compatibility only for the public API of code used as a library by another repository. Repository-internal interfaces, including exported ones, can change if all affected callers are updated together.
 
+Remove a runtime check only when its exact condition is already guaranteed on every path to it. Trace the relevant call sites: confirm that earlier trust-boundary validation still holds for an internal argument, or verify a trusted callee's guarantee on success against its contract or implementation. A type annotation alone is insufficient. Keep checks that protect a trust boundary or an independent invariant, or whose removal could change a reachable error.
+
 Change tests, fixtures, or repository-required docs only as needed to support the refactor and without weakening assertions. Skip a refactor if it would break an external contract, conflicts with local guidance, or cannot be meaningfully verified.
 
 ## Permissions and review
