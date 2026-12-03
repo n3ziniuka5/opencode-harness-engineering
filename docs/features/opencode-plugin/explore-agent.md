@@ -14,8 +14,7 @@
 ## Behavior
 
 - Agent id is `explore`.
-- The preferred model is `openai/gpt-6-luna` with variant `high`.
-- Unsupported sampling parameters are absent because GPT-6 does not accept them at non-`none` reasoning effort.
+- See the README for [Explore's preferred model and reasoning variant](../../../README.md#what-it-adds).
 - Mode is `subagent`.
 - Registration replaces native `explore` with a clean bundled definition. OpenCode applies user-configured `agents.explore` fields afterward.
 - The description includes short examples such as finding where behavior is handled, similar commands, affected files, relevant docs, official API docs, and the source of an error.
