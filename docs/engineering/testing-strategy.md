@@ -17,7 +17,7 @@ If the available harness cannot supply meaningful automated reproduction, docume
 ## Current Test Scope
 
 - `test/plugin.test.ts` covers the v2 export, default nomination, native-agent handling, replay isolation, preferred models, permissions, and prompt boundaries.
-- `test/auto-run.test.ts` drives the native hooks and bundled runner together. It covers literal Build admission, native report provenance, model pinning, eligibility for once-only cleanup, pass order, and terminal notices.
+- `test/auto-run.test.ts` drives the native hooks and bundled runner together. It covers literal Build admission, native report provenance, model pinning, eligibility for once-only cleanup, bounded repair at the failed pass, and terminal notices.
 - The command tests invoke registered executors and record session calls. They cover literal arguments, the cleanup commands' mode protocol and usage errors, child routing and creation failures, attachments, and delivery.
 - The cleanup tests use disposable Git repositories to check scope selection and permission resources. They drive child settlement through the registered executor and read the progress RPC to verify pass order, the shared mode, and stop conditions.
 - `scripts/check-docs.ts` validates the repository documentation scaffold and acts as a docs guardrail through `pnpm run docs:check`.
@@ -38,6 +38,10 @@ Controlled-provider runs on OpenCode 2.4.2 and 2.4.3 verified literal Build admi
 
 For blocked verification, return a Build report describing completed development, a passed local check, and a missing prerequisite. On both hosts, `verification-blocked` had a `succeeded` child outcome and `completed` native report. Compare it with `completed`: both should run all three passes once in order, with [distinct terminal notices](../features/opencode-plugin/auto-agent.md#follow-implementation-and-cleanup). Repeat with `blocked` and a fenced marker; neither should start cleanup.
 
+For automatic repair, have `/deslop-tests` succeed and `/deslop-complexity` finish normally with a failing-check report. Hold the repair response while checking the linked Sol high request and the same running complexity row in the terminal. Release a completed repair and check that only `/deslop-docs` follows. Repeat with a failed repair; docs should be skipped and no success notice should reach the parent.
+
+Controlled-provider runs on OpenCode 2.4.2 and 2.4.3 passed these orchestration and marker checks.
+
 ## Prompt Behavior
 
 Evaluate Auto separately with its intended models. In disposable worktrees, check same-thread question and ideation follow-ups, implementation with and without drafting, a revised plan held until approval, an edit after cleanup, and a literal scaffold command. Include a standalone sync with conflict resolution and an implementation with an explicit request to commit. Verify the sync skips drafting and cleanup, the commit follows the terminal cleanup notice, and ordinary implementation leaves the index unchanged. Inspect the child IDs, effective models, native reports, and resulting Git diff and history. Record the host version and model variants.
@@ -49,6 +53,10 @@ A separate OpenCode 2.4.3 run used a local Aviator shim to exercise an actual Gi
 A controlled-provider run on OpenCode 2.4.2 held cleanup pending and verified that Git HEAD stayed unchanged. The immediate post-notice handoff passed on 2.4.2 and 2.4.3. In a live 2.4.3 run with Astra high and Sol high, Auto resumed the same Build child after all three passes and created one local commit containing the intended change.
 
 With verification blocked and a commit explicitly requested, use the intended models to check Auto's response to the notice. Compare its summary with the Build report for passed checks, outstanding checks and their prerequisites, and the separate cleanup outcome. Verify Auto neither starts nor resumes a delivery handoff and Git HEAD stays unchanged.
+
+Evaluate the repair brief separately in a disposable worktree with a known pass-induced failure and unrelated pre-existing work. Run the required check before and after the repair and inspect the repair delta, index, and HEAD. Do not execute delivery.
+
+On OpenCode 2.4.3, Sol high repaired the pricing regression and the suite passed. The pre-existing rename, unrelated edit, index, and unborn HEAD stayed intact. The session was stopped before it returned a final marker.
 
 For prompt-driven cleanup checks, use disposable Git fixtures: compare the delta to the initial worktree, verify the index and stack metadata are unchanged, and inspect the trace for `explore` retrieval before edits. The dispatch smoke does not test model availability or behavior.
 

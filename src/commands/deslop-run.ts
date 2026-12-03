@@ -7,6 +7,7 @@ import type {
 import { CleanupScopeError } from "./deslop-mode.js";
 import {
   type CleanupPassDefinition,
+  cleanupRepairPrompt,
   DESLOP_RESULT_INSTRUCTION,
   parseCleanupMode,
 } from "./deslop.js";
@@ -32,6 +33,13 @@ type ActiveRun = {
 };
 
 export type DeslopRunner = ReturnType<typeof createDeslopRunner>;
+
+export type AutoRecovery = {
+  isCurrent: () => Promise<boolean>;
+  assertBuildAllowed: (signal: AbortSignal) => Promise<void>;
+};
+
+class StaleAutoTurn extends Error {}
 
 export function createDeslopRunner(
   session: CleanupSession,
@@ -88,7 +96,7 @@ export function createDeslopRunner(
       invocation: CommandInvocation,
       command: DeslopCommand,
       passes: readonly [CleanupPassDefinition, ...CleanupPassDefinition[]],
-      options?: { model?: Parent["model"] },
+      options?: { model?: Parent["model"]; recovery?: AutoRecovery },
     ) {
       const argument = parseCleanupMode(invocation.prompt.text);
       if (argument === undefined) {
@@ -102,6 +110,7 @@ export function createDeslopRunner(
       const run: ActiveRun = { controller: new AbortController() };
       active.set(sessionID, run);
       const { signal } = run.controller;
+      const recovery = options?.recovery;
       let snapshot: CleanupProgress = {
         sessionID,
         command,
@@ -131,7 +140,12 @@ export function createDeslopRunner(
         publish({
           ...snapshot,
           passes: snapshot.passes.map((pass, position) => {
-            if (position === index) return { ...pass, ...result };
+            if (position === index) {
+              const { status } = result;
+              return status === "succeeded"
+                ? { ...pass, status }
+                : { ...pass, status, reason: result.reason };
+            }
             if (position < index) return pass;
             if (result.status !== "succeeded")
               return { ...pass, status: "skipped" };
@@ -142,15 +156,22 @@ export function createDeslopRunner(
         });
       }
 
+      async function assertCurrent(policy: AutoRecovery) {
+        const current = await policy.isCurrent();
+        signal.throwIfAborted();
+        if (!current) throw new StaleAutoTurn();
+      }
+
       async function admit(
         parent: Parent,
         pass: CleanupPassDefinition,
         mode: CleanupMode,
+        repair?: { failedChildID: SessionID; report: string },
       ) {
         signal.throwIfAborted();
         const child = await session.create({
           parentID: parent.id,
-          title: `/${pass.name}`,
+          title: `${repair ? "Repair " : ""}/${pass.name}`,
           agent: pass.agent,
           model: parent.model,
         });
@@ -171,50 +192,85 @@ export function createDeslopRunner(
         ) {
           throw new Error("The cleanup child already has an execution.");
         }
+        if (recovery) await assertCurrent(recovery);
         run.childID = child.id;
         try {
-          await submitCommandPrompt(
+          const admission = await submitCommandPrompt(
             session,
             { ...invocation, sessionID: child.id },
-            `${pass.template}\n\n${DESLOP_RESULT_INSTRUCTION}\n\n${pass.modeLinePrefix}${mode}`,
+            repair
+              ? cleanupRepairPrompt(pass, repair.failedChildID, repair.report)
+              : `${pass.template}\n\n${DESLOP_RESULT_INSTRUCTION}\n\n${pass.modeLinePrefix}${mode}`,
           );
+          signal.throwIfAborted();
+          return { childID: child.id, admissionID: admission.id };
         } finally {
           // Unload can interrupt before an in-flight prompt reaches admission.
           if (signal.aborted) await interrupt(child.id);
         }
+      }
+
+      type Admission = Awaited<ReturnType<typeof admit>>;
+
+      async function settle({
+        childID,
+        admissionID,
+      }: Admission): Promise<CleanupResult> {
+        const result = await awaitCleanupResult(
+          session,
+          childID,
+          signal,
+          recovery ? admissionID : undefined,
+        );
         signal.throwIfAborted();
-        return child.id;
+        if (result) {
+          delete run.childID;
+          return result;
+        }
+        await interruptOwned(run);
+        return { status: "failed", reason: "result_unconfirmed" };
       }
 
       async function continueRun(
         parent: Parent,
         mode: CleanupMode,
-        firstChild: SessionID,
+        firstChild: Admission,
       ) {
-        let index = 0;
-        let childID = firstChild;
+        let currentIndex = 0;
         let failure: PassReason = "execution_failed";
         try {
-          for (;;) {
-            failure = "execution_failed";
-            const result = await awaitCleanupResult(session, childID, signal);
-            signal.throwIfAborted();
-            if (result) delete run.childID;
-            else await interruptOwned(run);
-            updatePasses(
-              index,
-              result ?? { status: "failed", reason: "result_unconfirmed" },
-            );
-            const next = passes[++index];
-            if (result?.status !== "succeeded" || !next) return;
+          for (const [index, pass] of passes.entries()) {
+            currentIndex = index;
             failure = "admission_failed";
-            childID = await admit(parent, next, mode);
+            const admission =
+              index === 0 ? firstChild : await admit(parent, pass, mode);
+            failure = "execution_failed";
+            let result = await settle(admission);
+            if (recovery && "reportedFailure" in result) {
+              await assertCurrent(recovery);
+              failure = "cleanup_blocked";
+              try {
+                await recovery.assertBuildAllowed(signal);
+              } finally {
+                await assertCurrent(recovery);
+              }
+              failure = "admission_failed";
+              const repair = await admit(parent, pass, mode, {
+                failedChildID: admission.childID,
+                report: result.reportedFailure,
+              });
+              failure = "execution_failed";
+              result = await settle(repair);
+            }
+            if (recovery) await assertCurrent(recovery);
+            updatePasses(index, result);
+            if (result.status !== "succeeded") return;
           }
-        } catch {
+        } catch (error) {
           await interruptOwned(run);
           updatePasses(
-            index,
-            signal.aborted
+            currentIndex,
+            signal.aborted || error instanceof StaleAutoTurn
               ? { status: "cancelled", reason: "interrupted" }
               : { status: "failed", reason: failure },
           );
@@ -240,8 +296,8 @@ export function createDeslopRunner(
         });
         const model = options?.model ?? parent.model;
         const cleanupParent = model ? { ...parent, model } : parent;
-        const childID = await admit(cleanupParent, passes[0], mode);
-        const completion = continueRun(cleanupParent, mode, childID).then(
+        const firstChild = await admit(cleanupParent, passes[0], mode);
+        const completion = continueRun(cleanupParent, mode, firstChild).then(
           () => snapshot,
         );
         return { completion };
@@ -263,7 +319,12 @@ export function createDeslopRunner(
             })),
           });
         } else {
-          updatePasses(0, { status: "failed", reason: "admission_failed" });
+          updatePasses(
+            0,
+            error instanceof StaleAutoTurn
+              ? { status: "cancelled", reason: "interrupted" }
+              : { status: "failed", reason: "admission_failed" },
+          );
         }
         active.delete(sessionID);
         run.controller.abort();

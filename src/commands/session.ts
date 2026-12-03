@@ -14,20 +14,22 @@ type PromptInput = Parameters<CommandSession["prompt"]>[0];
 type Attachments = Pick<PromptInput, "files" | "agents" | "skills">;
 type CommandPrompt = Pick<CommandInvocation, "prompt" | "delivery"> &
   Pick<PromptInput, "sessionID">;
+type Admission = Awaited<ReturnType<CommandSession["prompt"]>>;
 
 export async function submitCommandPrompt(
   session: Pick<CommandSession, "prompt">,
   { sessionID, prompt, delivery }: CommandPrompt,
   text: string,
-): Promise<void> {
+): Promise<Admission> {
   // The v2 SDK's invocation schema and client input differ in how they type
   // optional attachment fields under exactOptionalPropertyTypes.
   const { files, agents, skills } = prompt as Attachments;
-  await session.prompt({ text, files, agents, skills, sessionID, delivery });
+  return session.prompt({ text, files, agents, skills, sessionID, delivery });
 }
 
 export type CleanupResult =
   | { status: "succeeded" }
+  | { status: "failed"; reason: "execution_failed"; reportedFailure: string }
   | { status: "failed" | "cancelled"; reason: PassReason };
 
 export async function awaitCleanupDelegates(
@@ -50,10 +52,11 @@ export async function awaitCleanupResult(
   session: Pick<CommandSession, "wait" | "get" | "context">,
   childID: SessionID,
   signal: AbortSignal,
+  expectedAdmission?: Admission["id"],
 ): Promise<CleanupResult | undefined> {
   const input = { sessionID: childID };
   await session.wait(input, { signal });
-  const { outcome, time } = await session.get(input, { signal });
+  const { outcome, time, revert } = await session.get(input, { signal });
   if (!outcome || time.idle === undefined || time.idle < (time.busy ?? 0)) {
     return undefined;
   }
@@ -63,24 +66,44 @@ export async function awaitCleanupResult(
   if (outcome === "failed") {
     return { status: "failed", reason: "execution_failed" };
   }
+  if (outcome !== "succeeded") return undefined;
 
   const messages = await session.context(input, { signal });
-  const assistant = messages.findLast(
+  let execution = messages;
+  if (expectedAdmission !== undefined) {
+    const user = messages.findLastIndex((message) => message.type === "user");
+    if (revert || messages[user]?.id !== expectedAdmission) {
+      return { status: "failed", reason: "result_unconfirmed" };
+    }
+    execution = messages.slice(user + 1);
+  }
+  const assistant = execution.findLast(
     (message) => message.type === "assistant",
   );
   if (assistant?.error || assistant?.finish === "error") {
     return { status: "failed", reason: "execution_failed" };
   }
-  const text = assistant?.content
-    .flatMap((part) => (part.type === "text" ? [part.text] : []))
-    .join("\n");
-  switch (resultMarker(text ?? "", "Deslop")) {
+  if (
+    expectedAdmission !== undefined &&
+    (assistant?.agent !== "build" || !assistant.finish)
+  ) {
+    return { status: "failed", reason: "result_unconfirmed" };
+  }
+  const text =
+    assistant?.content
+      .flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .join("\n") ?? "";
+  switch (resultMarker(text, "Deslop")) {
     case "completed":
       return { status: "succeeded" };
     case "blocked":
       return { status: "failed", reason: "cleanup_blocked" };
     case "failed":
-      return { status: "failed", reason: "execution_failed" };
+      return {
+        status: "failed",
+        reason: "execution_failed",
+        ...(expectedAdmission !== undefined && { reportedFailure: text }),
+      };
     default:
       return { status: "failed", reason: "result_unconfirmed" };
   }

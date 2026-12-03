@@ -69,12 +69,15 @@ export default Plugin.define({
       },
     });
     const { variant, ...buildModel } = Model.Ref.parse(PREFERRED_BUILD_MODEL);
-    const auto = createAutoRun(ctx, (sessionID) =>
+    const auto = createAutoRun(ctx, (sessionID, recovery) =>
       runner.execute(
         { sessionID, prompt: { text: "uncommitted" }, delivery: "steer" },
         DESLOP_COMMAND_NAME,
         passes,
-        { model: { ...buildModel, ...(variant !== undefined && { variant }) } },
+        {
+          model: { ...buildModel, ...(variant !== undefined && { variant }) },
+          recovery,
+        },
       ),
     );
     const registrations: Array<{ dispose(): Promise<void> }> = [progress];

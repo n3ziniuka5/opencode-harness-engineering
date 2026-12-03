@@ -1,4 +1,5 @@
 import { Model, type Plugin } from "@opencode/plugin";
+import type { AutoRecovery } from "../commands/deslop-run.js";
 import {
   awaitCleanupDelegates,
   type CleanupIdle,
@@ -33,6 +34,7 @@ type Candidate = {
 
 type StartCleanup = (
   sessionID: BuildCall["sessionID"],
+  recovery: AutoRecovery,
 ) => Promise<{ completion: Promise<CleanupProgress> }>;
 
 const NATIVE_PREFIX = "You are a subagent spawned by another session.\n";
@@ -157,6 +159,27 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
     verificationBlockedFor: SessionID | undefined,
   ) {
     const id = candidate.call.sessionID;
+    const recovery: AutoRecovery = {
+      async isCurrent() {
+        if (disposed || candidate.superseded) return false;
+        try {
+          const history = await currentTurn(candidate);
+          return history !== undefined && !disposed && !candidate.superseded;
+        } catch {
+          return false;
+        }
+      },
+      assertBuildAllowed(signal) {
+        signal.throwIfAborted();
+        return ctx.permission.assert({
+          sessionID: id,
+          agent: candidate.call.agent,
+          action: "subagent",
+          resources: ["build"],
+          save: [],
+        });
+      },
+    };
     let status: string | undefined;
     try {
       if (disposed || candidate.superseded) return;
@@ -179,19 +202,13 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
         return;
       }
       try {
-        await ctx.permission.assert({
-          sessionID: id,
-          agent: candidate.call.agent,
-          action: "subagent",
-          resources: ["build"],
-          save: [],
-        });
+        await recovery.assertBuildAllowed(candidate.controller.signal);
       } catch {
         status = "blocked. Build delegation was not approved for cleanup.";
         return;
       }
-      if (!(await currentTurn(candidate)) || disposed) return;
-      const run = await startCleanup(id);
+      if (!(await recovery.isCurrent())) return;
+      const run = await startCleanup(id, recovery);
       status = cleanupStatus(
         await run.completion,
         verificationBlockedFor !== undefined,
@@ -200,14 +217,16 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
       status =
         "blocked. Bundled /deslop could not start. Check the cleanup sidebar; run /deslop uncommitted manually if needed.";
     } finally {
+      const currentStatus =
+        status && (await recovery.isCurrent()) ? status : undefined;
       // The terminal notice can wake Auto and immediately prompt Build again.
       release(candidate);
-      if (status) {
+      if (currentStatus && !candidate.superseded) {
         await report(
           id,
           verificationBlockedFor
-            ? `${status} See the Build ${verificationBlockedFor} report for the blocked required checks and their prerequisites. Any requested delivery remains pending.`
-            : status,
+            ? `${currentStatus} See the Build ${verificationBlockedFor} report for the blocked required checks and their prerequisites. Any requested delivery remains pending.`
+            : currentStatus,
         );
       }
     }

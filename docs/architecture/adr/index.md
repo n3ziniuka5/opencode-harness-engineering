@@ -10,6 +10,7 @@ ADR files preserve durable decisions, context, tradeoffs, and consequences. Do n
 | [`2026-05-31-npm-release-automation-and-package-identity.md`](2026-05-31-npm-release-automation-and-package-identity.md) | Current decision for npm package identity, plugin id, Release Please, and npm Trusted Publishing. | You are changing package identity, release automation, or publishing setup. |
 | [`2026-11-29-opencode-v2-plugin.md`](2026-11-29-opencode-v2-plugin.md) | One host major per plugin major, with OpenCode v2 owning config precedence. | You are changing SDK integration, compatibility, or registration order. |
 | [`2026-12-01-auto-agent-orchestration.md`](2026-12-01-auto-agent-orchestration.md) | Native specialist delegation and an at-most-once cleanup claim. | You are changing Auto's handoff, settlement, or persistence. |
+| [`2026-12-02-auto-cleanup-repair.md`](2026-12-02-auto-cleanup-repair.md) | Auto-only repair at the current cleanup pass, under the original claim. | You are changing recovery eligibility, pass sequencing, or delivery after repair. |
 
 ## Naming
 
