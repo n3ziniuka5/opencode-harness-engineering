@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { Agent, Model } from "@opencode/plugin";
 import {
   invoke,
@@ -19,6 +20,10 @@ const prefix = "You are a subagent spawned by another session.\n";
 const completed = "Implemented and verified.\nAuto build result: completed";
 const verificationBlocked =
   "Development is complete and local unit checks passed. The required release smoke test needs access to the build artifact.\n\nAuto build result: verification-blocked";
+const cleanupFailure = {
+  outcome: "succeeded",
+  text: "The pricing check failed after cleanup.\nDeslop result: failed",
+} as const;
 const pending = (fixture: Fixture) =>
   fixture.onIdle({ sessionID, background: [] });
 
@@ -96,18 +101,22 @@ function completeBuild(fixture: Fixture, id: string, text = completed) {
   fixture.nativeReport(id, text);
 }
 
-async function finishCleanup(fixture: Fixture) {
-  for (const [index, command] of ["tests", "complexity", "docs"].entries()) {
-    const prompt = await fixture.whenAdmitted(index + 2);
-    const create = fixture.calls.findLast((entry) => entry.type === "create");
-    assert.ok(create);
-    assert.equal(create.input.title, `/deslop-${command}`);
-    assert.deepEqual(create.input.model, sessionModel);
-    assert.equal(create.input.parentID, sessionID);
+async function cleanupChild(
+  fixture: Fixture,
+  admission: number,
+  title: string,
+) {
+  const prompt = await Promise.race([
+    fixture.whenAdmitted(admission),
+    fixture.whenSynthetic.then(({ text }) => assert.fail(text)),
+  ]);
+  const child = await fixture.session.get({ sessionID: prompt.sessionID });
+  assert.equal(child.title, title);
+  assert.equal(prompt.delivery, "steer");
+  if (title.startsWith("/"))
     assert.match(prompt.text, /cleanup mode: uncommitted$/);
-    assert.equal(fixture.synthetic.length, 0);
-    fixture.complete(prompt.sessionID);
-  }
+  assert.equal(fixture.synthetic.length, 0);
+  return prompt.sessionID;
 }
 
 it("cleans up a verified Build on Sol and allows a commit handoff as soon as cleanup reports completion", async (t) => {
@@ -137,24 +146,40 @@ it("cleans up a verified Build on Sol and allows a commit handoff as soon as cle
   assert.equal(await fixture.snapshot(), null);
   fixture.complete(delegate.id);
   await delegate.idle;
+  const callsBeforeCleanup = fixture.calls.length;
   completeBuild(fixture, child.id);
   await Promise.all([pending(fixture), pending(fixture)]);
 
-  await finishCleanup(fixture);
+  const tests = await cleanupChild(fixture, 2, "/deslop-tests");
+  fixture.complete(tests);
+  const complexity = await cleanupChild(fixture, 3, "/deslop-complexity");
+  fixture.complete(complexity, cleanupFailure);
+  const repair = await cleanupChild(fixture, 4, "Repair /deslop-complexity");
+  assert.deepEqual((await fixture.snapshot())?.passes, [
+    { command: "deslop-tests", status: "succeeded" },
+    { command: "deslop-complexity", status: "running" },
+    { command: "deslop-docs", status: "pending" },
+  ]);
+  await assert.rejects(
+    async () => fixture.toolHooks["execute.before"]?.(earlyCommit),
+    /already has an initial Build/,
+  );
+  fixture.complete(repair);
+  const docs = await cleanupChild(fixture, 5, "/deslop-docs");
+  fixture.complete(docs);
   assert.match(
     (await fixture.whenSynthetic).text,
     /^Auto cleanup status: complete\./,
   );
   assert.deepEqual(fixture.parent.model, astra);
-  assert.deepEqual(fixture.permissions, [
-    {
-      sessionID,
-      agent: "auto",
-      action: "subagent",
-      resources: ["build"],
-      save: [],
-    },
-  ]);
+  const buildPermission = {
+    sessionID,
+    agent: "auto",
+    action: "subagent",
+    resources: ["build"],
+    save: [],
+  };
+  assert.deepEqual(fixture.permissions, [buildPermission, buildPermission]);
 
   const commit = call(fixture, "Commit the cleaned changes as requested.", {
     child: child.id,
@@ -172,9 +197,21 @@ it("cleans up a verified Build on Sol and allows a commit handoff as soon as cle
   );
   await pending(fixture);
   assert.equal(fixture.synthetic.length, 1);
-  assert.equal(
-    fixture.calls.filter((entry) => entry.type === "create").length,
-    5,
+  assert.deepEqual(
+    fixture.calls
+      .slice(callsBeforeCleanup)
+      .flatMap((call) => (call.type === "create" ? [call.input] : [])),
+    [
+      "/deslop-tests",
+      "/deslop-complexity",
+      "Repair /deslop-complexity",
+      "/deslop-docs",
+    ].map((title) => ({
+      title,
+      parentID: sessionID,
+      agent: "build",
+      model: sessionModel,
+    })),
   );
 });
 
@@ -250,8 +287,14 @@ it("cleans up once after completed development with blocked verification and lea
   completeBuild(fixture, child.id, verificationBlocked);
 
   await Promise.all([pending(fixture), pending(fixture)]);
-  assert.deepEqual([...fixture.storage.values()], [true]);
-  await finishCleanup(fixture);
+  const tests = await cleanupChild(fixture, 2, "/deslop-tests");
+  fixture.complete(tests, cleanupFailure);
+  const repair = await cleanupChild(fixture, 3, "Repair /deslop-tests");
+  fixture.complete(repair);
+  const complexity = await cleanupChild(fixture, 4, "/deslop-complexity");
+  fixture.complete(complexity);
+  const docs = await cleanupChild(fixture, 5, "/deslop-docs");
+  fixture.complete(docs);
   const notice = await fixture.whenSynthetic;
   assert.match(
     notice.text,
@@ -266,9 +309,109 @@ it("cleans up once after completed development with blocked verification and lea
   assert.equal(fixture.synthetic.length, 1);
   assert.equal(
     fixture.calls.filter((entry) => entry.type === "create").length,
-    4,
+    5,
   );
-  assert.equal(fixture.permissions.length, 1);
+});
+
+for (const [name, completion, reason] of [
+  ["reports failure", cleanupFailure, "execution_failed"],
+  [
+    "has only an earlier completion marker",
+    {
+      outcome: "succeeded",
+      earlierText: "Deslop result: completed",
+      text: "More verification is needed.",
+    },
+    "result_unconfirmed",
+  ],
+  [
+    "completes after being steered",
+    { outcome: "succeeded", text: "Deslop result: completed" },
+    "result_unconfirmed",
+  ],
+] as const) {
+  it(`stops cleanup when the repair ${name}`, async (t) => {
+    const fixture = await setupPlugin({ parentAgent: "auto" });
+    t.after(fixture.dispose);
+    const { child } = await initialBuild(fixture);
+    completeBuild(fixture, child.id);
+    await pending(fixture);
+    const tests = await cleanupChild(fixture, 2, "/deslop-tests");
+    fixture.complete(tests, cleanupFailure);
+    const repair = await cleanupChild(fixture, 3, "Repair /deslop-tests");
+    if (name === "completes after being steered")
+      await fixture.session.prompt({
+        sessionID: repair,
+        text: "Check some other changes.",
+      });
+    fixture.complete(repair, completion);
+
+    assert.match(
+      (await fixture.whenSynthetic).text,
+      /^Auto cleanup status: failed or unconfirmed in \/deslop-tests/,
+    );
+    assert.deepEqual((await fixture.snapshot())?.passes, [
+      { command: "deslop-tests", status: "failed", reason },
+      { command: "deslop-complexity", status: "skipped" },
+      { command: "deslop-docs", status: "skipped" },
+    ]);
+    assert.equal(
+      fixture.calls.filter(({ type }) => type === "create").length,
+      3,
+    );
+  });
+}
+
+it("does not start a repair after Build delegation is denied", async (t) => {
+  let permissionChecks = 0;
+  const fixture = await setupPlugin({
+    parentAgent: "auto",
+    async assertPermission() {
+      if (++permissionChecks === 2) throw new Error("Denied");
+    },
+  });
+  t.after(fixture.dispose);
+  const { child } = await initialBuild(fixture);
+  completeBuild(fixture, child.id);
+  await pending(fixture);
+  const tests = await cleanupChild(fixture, 2, "/deslop-tests");
+  fixture.complete(tests, cleanupFailure);
+
+  assert.match(
+    (await fixture.whenSynthetic).text,
+    /^Auto cleanup status: blocked in \/deslop-tests/,
+  );
+  assert.deepEqual((await fixture.snapshot())?.passes, [
+    { command: "deslop-tests", status: "failed", reason: "cleanup_blocked" },
+    { command: "deslop-complexity", status: "skipped" },
+    { command: "deslop-docs", status: "skipped" },
+  ]);
+  assert.equal(fixture.calls.filter(({ type }) => type === "create").length, 2);
+});
+
+it("does not advance or report success after the Auto turn is superseded during repair", async (t) => {
+  const fixture = await setupPlugin({ parentAgent: "auto" });
+  t.after(fixture.dispose);
+  const { child } = await initialBuild(fixture);
+  completeBuild(fixture, child.id);
+  await pending(fixture);
+  const tests = await cleanupChild(fixture, 2, "/deslop-tests");
+  fixture.complete(tests, cleanupFailure);
+  const repair = await cleanupChild(fixture, 3, "Repair /deslop-tests");
+
+  await fixture.session.prompt({ sessionID, text: "Pause the workflow." });
+  const stopped = fixture.whenProgress(
+    (snapshot) => snapshot?.passes[0]?.status === "cancelled",
+  );
+  fixture.complete(repair);
+  assert.deepEqual((await stopped)?.passes, [
+    { command: "deslop-tests", status: "cancelled", reason: "interrupted" },
+    { command: "deslop-complexity", status: "skipped" },
+    { command: "deslop-docs", status: "skipped" },
+  ]);
+  await setImmediate();
+  assert.equal(fixture.synthetic.length, 0);
+  assert.equal(fixture.calls.filter(({ type }) => type === "create").length, 3);
 });
 
 it("reports a blocked Build without starting cleanup even when its prose says development is complete", async (t) => {

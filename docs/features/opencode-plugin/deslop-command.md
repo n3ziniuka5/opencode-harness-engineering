@@ -32,7 +32,7 @@ Each pass requires read-only `explore` discovery before editing. The `build` chi
 
 Only one bundled deslop can run in a parent session at a time. To cancel an active pass, interrupt its child through OpenCode's subagent controls. Interrupting the parent alone does not interrupt that child on OpenCode 2.4.2.
 
-A blocked, failed, interrupted, or unconfirmed pass stops the sequence. Review the child reports and unstaged worktree diff for completed work and any partial edits. The plugin does not retry or undo edits automatically.
+A blocked, failed, interrupted, or unconfirmed pass stops a manual run. Review the child reports and unstaged worktree diff for completed work and any partial edits. For automatic runs, see [Auto's repair workflow](auto-agent.md#recover-from-a-cleanup-failure).
 
 The report lists the selected mode when known, any base ref and its source, edits by file, checks and their results, and notable skips, blockers, or work left unreviewed. If no files changed, it explains whether cleanup was unnecessary or blocked.
 

@@ -20,7 +20,7 @@ Same-thread follow-ups reuse the relevant child where possible. If Draft asks a 
 
 Generated plans are under `docs/exec-plans/active/`; you can name an existing Markdown plan anywhere in the worktree.
 
-Auto's [routing model preference](../../../README.md#what-it-adds) follows OpenCode's agent and session overrides. Its Build handoffs and the automatic cleanup passes require `openai/gpt-6.2-sol#high`, including resumed Build children. Standalone Build and manual cleanup keep OpenCode's normal model precedence.
+Auto's [routing model preference](../../../README.md#what-it-adds) follows OpenCode's agent and session overrides. Its Build handoffs, automatic cleanup passes, and repairs require `openai/gpt-6.2-sol#high`, including resumed Build children. Standalone Build and manual cleanup keep OpenCode's normal model precedence.
 
 Auto attempts the bundled [`/deslop uncommitted`](deslop-command.md) sequence at most once per parent session, for a fresh Build child given an `implement <path>` handoff. The plan can come from Draft or already exist. The scope includes pre-existing uncommitted edits and stays `uncommitted` even on a clean default branch. The sidebar reports progress and the parent receives a terminal status.
 
@@ -31,8 +31,14 @@ Cleanup starts only when the plugin confirms the child and one of these outcomes
 
 Edits stay unstaged by default. A `blocked` or `failed` Build result, or an unconfirmed outcome, does not start cleanup.
 
-If cleanup fails, is interrupted, or cannot be confirmed, Auto reports the blocker and leaves any requested delivery pending. Review partial edits and use `/deslop uncommitted` manually if needed. Later review edits go to Build without starting another cleanup.
-
 Auto honors OpenCode's native delegation permissions, agent modes, and [configured depth](../../../README.md#configure-subagent-depth). For scaffold tasks, see [`/init-harness-engineering`](init-harness-engineering-command.md#behavior).
+
+### Recover from a cleanup failure
+
+If a cleanup child settles normally and reports `Deslop result: failed` for the plugin's admitted prompt, Auto can start one linked `Repair /<pass>` child for that pass, subject to Build delegation permissions. Build isolates the regression and reruns the required checks. The sidebar keeps that pass running and preserves earlier successes.
+
+Cleanup advances only after confirmed repair completion while the initiating Auto turn still applies. A superseded turn receives no completion notice for that run.
+
+An unrepaired failure, interruption, blocker, or unconfirmed result stops cleanup and leaves requested delivery pending. Review the sidebar, linked reports, and partial edits; use `/deslop uncommitted` manually if needed. Later review edits go to Build without starting another cleanup.
 
 Sources: [`src/agents/auto.ts`](../../../src/agents/auto.ts) and [`src/agents/auto-run.ts`](../../../src/agents/auto-run.ts).
