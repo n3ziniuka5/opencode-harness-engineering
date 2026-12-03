@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.0.0](https://github.com/n3ziniuka5/opencode-harness-engineering/compare/v1.7.0...v2.0.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* port the plugin to OpenCode v2 ([#38](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/38))
+
+### Features
+
+* /deslop that runs all deslop commands ([#49](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/49)) ([fd94828](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/fd948284de4d98eee5b437bad38bd7647964f2c1))
+* /deslop-* commands write a summary ([#47](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/47)) ([cc1e21b](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/cc1e21bd0695207000acf955c400e752c986e662))
+* /deslop-complexity ([#48](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/48)) ([37a2cba](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/37a2cba65bd4ab04900d8cdc880c11d64474d705))
+* /deslop-tests ([#41](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/41)) ([9f8c174](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/9f8c1745f2557229a4a0749970d33574fa5494eb))
+* attempt to make default build agent write less useless test ([#45](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/45)) ([aa172f0](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/aa172f058cb78beb2e86d86bda1f0bbb885b4997))
+* auto agent ([#51](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/51)) ([6f0f9e3](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/6f0f9e312fda2924dddd897a7ac6a9364769ea76))
+* auto agent repairs failures if /deslop broke anything ([#55](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/55)) ([742c0ad](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/742c0ad515eda07a71062740368cc53651cb2256))
+* make the default build agent use explore subagent ([#44](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/44)) ([5cb4e45](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/5cb4e4555221e7f226c9a57d6583d8b49deba13c))
+* port the plugin to OpenCode v2 ([#38](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/38)) ([d36362e](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/d36362e73549afdea222779f0821671e96189036))
+* rule in AGENTS.md to do a docs scan ([#42](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/42)) ([7dfbf17](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/7dfbf1753f2cdd3422b4f632a570a53b6942edae))
+* use fast luna variant for explore ([#56](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/56)) ([d24ebd4](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/d24ebd4eacc5243a8307c2f3df1070b916558166))
+
+
+### Bug Fixes
+
+* deslop temporary rollout notes ([#57](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/57)) ([05c6a31](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/05c6a31addaf77a757593c7286f644eb9f04b246))
+* deslop unnecessary asserts/validation on function arguments ([#54](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/54)) ([49efeb5](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/49efeb5aa033013274d41214fc4f651ef89e4e7f))
+* more reliably autorun /deslop after work completion ([#52](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/52)) ([26dbfd3](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/26dbfd3bedd58de62a5addce9afb1beac573e287))
+* try to avoid overly elaborate and unnecessary verification plans ([#53](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/53)) ([5a25532](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/5a255324b6fa2bf82fc92d4ed373bbcdb8bd434b))
+
 ## [1.7.0](https://github.com/n3ziniuka5/opencode-harness-engineering/compare/v1.6.0...v1.7.0) (2026-11-29)
 
 
