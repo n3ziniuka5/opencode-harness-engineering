@@ -31,6 +31,8 @@ const BUILD_COLOR: Agent.Color = "#3B82F6";
 const BUILD_INSTRUCTIONS = `${discoverySection({
   outputNoun: "implementation",
   outputAction: "implementing a change",
+  procedureScope:
+    "Bundled deslop passes and cleanup repairs supply their own discovery steps. The procedure below applies to other Build work.",
 })}
 
 # Testing

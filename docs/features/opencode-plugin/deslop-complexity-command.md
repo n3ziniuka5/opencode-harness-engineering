@@ -28,8 +28,8 @@ Change tests, fixtures, or repository-required docs only as needed to support th
 
 ## Permissions and review
 
-The bundled command follows the [shared cleanup workflow](deslop-command.md#follow-progress-and-review). Before a refactor, `explore` retrieves affected contracts, call sites, and nearby checks.
+See the [shared cleanup workflow](deslop-command.md#follow-progress-and-review) for delegation and reporting.
 
-Only regular files in the current worktree are eligible. Skip generated, vendored, binary, machine-owned, and known sensitive files, as well as symlink targets, submodules, and sibling worktrees. `build` leaves edits unstaged, reviews the delta against the original worktree, and runs affected behavior and repository-required checks. The report explains each simplification and why cross-file edits were needed, and lists passing, failing, and unavailable checks.
+`build` runs affected behavior and repository-required checks. The report explains each simplification and why cross-file edits were needed.
 
 Source of truth: [`src/commands/deslop-complexity.ts`](../../../src/commands/deslop-complexity.ts) and [`src/commands/deslop.ts`](../../../src/commands/deslop.ts).

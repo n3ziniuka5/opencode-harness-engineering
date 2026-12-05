@@ -60,9 +60,11 @@ Evaluate the repair brief separately in a disposable worktree with a known pass-
 
 On OpenCode 2.4.3, Sol high repaired the pricing regression and the suite passed. The pre-existing rename, unrelated edit, index, and unborn HEAD stayed intact. The session was stopped before it returned a final marker.
 
-For prompt-driven cleanup checks, use disposable Git fixtures: compare the delta to the initial worktree, verify the index and stack metadata are unchanged, and inspect the trace for `explore` retrieval before edits. The dispatch smoke does not test model availability or behavior.
+For prompt-driven cleanup checks, use disposable Git fixtures and the bundled Build model. Record the host and model variants. Compare the delta to the initial worktree and verify that the index, HEAD, and stack metadata are unchanged.
 
-Use a clean feature branch matching `main` to verify that `/deslop` selects `branch`, reports empty scopes without edits, and delivers native reports to the parent. Include a standalone `/deslop-docs` run on the same fixture.
+Inspect child traces against the [shared cleanup workflow](../features/opencode-plugin/deslop-command.md#follow-progress-and-review). For a nonempty `uncommitted` run, check that complexity proceeds without a follow-up when known guidance suffices, and that Build evaluates candidates and performs any cleanup itself. Use independent checks to verify affected behavior and documentation links. Deny `explore` in a separate bundled run and check for a blocked report, no direct-search fallback or edits, and skipped later passes.
+
+Use a clean feature branch matching `main` for both `/deslop` and standalone `/deslop-docs`. Verify that `branch` is selected once and that OpenCode delivers each child's no-op report to the parent. In the trace, each native scan report should precede its no-op result without intervening lookups or edits. In the bundled run, the next pass should start only after that result.
 
 In a `gh-stack` fixture with an advanced parent tip, have the tests pass leave an unstaged edit. Verify that complexity retains `branch` and uses the direct diff against the parent tip. Interrupt a later pass and check that earlier successes and unstaged edits remain.
 

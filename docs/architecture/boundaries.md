@@ -16,7 +16,7 @@ Auto interprets intent in its prompt. The server in `src/agents/auto-run.ts` con
 
 ## Command Boundary
 
-Bundled command prompts and executors live under `src/commands/`. The server owns mode selection and child scheduling. Stack-base lookup, candidate inventory, and edits stay in the passes' permissioned tools. `src/commands/session.ts` isolates OpenCode's experimental idle and wait behavior. OpenCode resolves local overrides and owns child links, delivery, and reports.
+Bundled command prompts and executors live under `src/commands/`. The server owns mode selection and child scheduling. Stack-base lookup, candidate scans, and edits stay in the passes' permissioned tools. `src/commands/session.ts` isolates OpenCode's experimental idle and wait behavior. OpenCode resolves local overrides and owns child links, delivery, and reports.
 
 ## Tool Boundary
 

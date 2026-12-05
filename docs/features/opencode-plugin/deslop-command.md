@@ -14,13 +14,17 @@ All four commands accept the same modes. Specify a mode to use it directly, or o
 
 The selector uses local Git status and branch names. It prefers the symbolic default of `origin` or the sole configured remote, then an unambiguous `main` or `master`. If permissions are denied, facts cannot be verified, or `HEAD` is detached and clean, no pass starts. Choose an explicit mode if you know the intended scope. Unsupported arguments, including `auto`, return command-specific usage before Git or child creation.
 
-Each pass uses the selected mode and inventories the worktree as it finds it:
+Each pass uses the selected mode and scans the worktree as it finds it, including earlier passes' unstaged edits.
 
 - `uncommitted` compares the effective worktree to `HEAD`, or to the empty tree in an unborn repository. It includes staged and unstaged changes and non-ignored untracked files. A staged change canceled by the worktree can select this mode without making that path eligible.
-- `branch` compares the effective worktree, including branch commits and local changes, directly to a verified [base tip](deslop-docs-command.md#stacked-branches). Each pass pins the tip before inventorying files.
-- `full` considers all eligible tracked and non-ignored untracked files in the current worktree without a base lookup.
+- `branch` pins a verified [base tip](deslop-docs-command.md#stacked-branches) before the scan. The scan compares that commit directly to the effective worktree, including branch commits and local changes.
+- `full` considers eligible tracked and non-ignored untracked files anywhere in the current worktree. Explicit `full` works without a named branch or an existing commit.
 
-A verified empty selection is a successful no-op and never widens the scope.
+In both diff modes, the scan compares a non-ignored untracked file against its baseline content if that path existed in the baseline.
+
+Each pass delegates one read-only candidate scan to `explore`. Only regular files in the current worktree are eligible. The scan skips generated, vendored, binary, machine-owned, and sensitive files, as well as unmerged or otherwise conflicted paths. It does not follow symlinks or enter submodules or sibling worktrees.
+
+If the scan verifies there are no eligible chunks, the pass reports a completed no-op without requesting more discovery or widening scope. The next pass in a bundled or Auto run still proceeds. Unavailable required delegation or unverified overall scope blocks the pass without edits. An individual unverifiable target can be skipped and reported when the rest of the selection is verified.
 
 ## Follow progress and review
 
@@ -30,12 +34,12 @@ Every pass runs in a separate linked `build` session with the parent's session p
 
 OpenCode delivers native child reports, and the parent keeps its agent and model. Set `experimental.subagent_depth` to at least `2` when starting from a main session, so each pass can delegate discovery to `explore`.
 
-Each pass requires read-only `explore` discovery before editing. The `build` child verifies the scope, edits, and validates. If delegation is unavailable or scope cannot be verified, the pass stops. See [cleanup permissions](../../engineering/security.md#slash-command-input) for what OpenCode enforces.
+After a nonempty native scan report, `build` verifies the candidates and applies existing repository guidance before editing. Any delegated lookup is for a specific missing guidance topic, never per chunk. The complexity pass skips follow-up by default. `build` leaves edits unstaged, reviews the delta against the initial worktree, and runs applicable checks. See [cleanup permissions](../../engineering/security.md#slash-command-input) for what OpenCode enforces.
 
 Only one bundled deslop can run in a parent session at a time. To cancel an active pass, interrupt its child through OpenCode's subagent controls. Interrupting the parent alone does not interrupt that child on OpenCode 2.4.2.
 
 A blocked, failed, interrupted, or unconfirmed pass stops a manual run. Review the child reports and unstaged worktree diff for completed work and any partial edits. For automatic runs, see [Auto's repair workflow](auto-agent.md#recover-from-a-cleanup-failure).
 
-The report lists the selected mode when known, any base ref and its source, edits by file, checks and their results, and notable skips, blockers, or work left unreviewed. If no files changed, it explains whether cleanup was unnecessary or blocked.
+The report lists the selected mode when known, any base ref and its source, edits by file, checks and their results, and notable skips, blockers, or work left unreviewed. Failed reports lead with the check, a short diagnostic, and anchors for the related edits made by that pass. If no files changed, the report explains why.
 
-Source of truth: [`src/commands/deslop-mode.ts`](../../../src/commands/deslop-mode.ts), [`src/commands/deslop-run.ts`](../../../src/commands/deslop-run.ts), and [`src/tui.tsx`](../../../src/tui.tsx).
+Source of truth: [`src/commands/deslop.ts`](../../../src/commands/deslop.ts), [`src/commands/deslop-mode.ts`](../../../src/commands/deslop-mode.ts), [`src/commands/deslop-run.ts`](../../../src/commands/deslop-run.ts), and [`src/tui.tsx`](../../../src/tui.tsx).
