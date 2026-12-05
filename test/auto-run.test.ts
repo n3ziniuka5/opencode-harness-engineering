@@ -588,8 +588,6 @@ it("claims a failed cleanup before admission and never replays it on reload", as
   );
 
   await fixture.command("deslop").execute(invoke("uncommitted"));
-  const manual = fixture.calls.findLast((entry) => entry.type === "create");
-  assert.deepEqual(manual?.input.model, astra);
   assert.equal((await fixture.snapshot())?.passes[0]?.status, "running");
 });
 

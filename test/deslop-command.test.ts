@@ -16,7 +16,14 @@ const statuses = (snapshot: CleanupProgress | null) =>
 test("deslop moves through the bundled passes exactly once using the initially selected mode", async (t) => {
   const { root, git, write } = gitFixture(t);
   git("switch", "-c", "feature");
-  const fixture = await setupPlugin({ directory: root });
+  const fixture = await setupPlugin({
+    directory: root,
+    parentModel: {
+      providerID: "openai",
+      id: "gpt-6.2-astra",
+      variant: "medium",
+    },
+  });
   t.after(fixture.dispose);
   const input = invoke("", "steer");
 
@@ -74,9 +81,14 @@ test("deslop moves through the bundled passes exactly once using the initially s
   );
   assert.deepEqual(
     fixture.calls.flatMap((call) =>
-      call.type === "create" ? [call.input.title] : [],
+      call.type === "create"
+        ? [{ title: call.input.title, model: call.input.model }]
+        : [],
     ),
-    commands.map((name) => `/${name}`),
+    commands.map((name) => ({
+      title: `/${name}`,
+      model: { providerID: "openai", id: "gpt-6.2-sol", variant: "high" },
+    })),
   );
 });
 

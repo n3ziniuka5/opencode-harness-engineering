@@ -57,8 +57,14 @@ export default Plugin.define({
       deslopComplexityPass,
       deslopDocsPass,
     ] as const;
+    const { variant, ...buildModel } = Model.Ref.parse(PREFERRED_BUILD_MODEL);
+    const cleanupModel = {
+      ...buildModel,
+      ...(variant !== undefined && { variant }),
+    };
     const runner = createDeslopRunner(
       ctx.session,
+      cleanupModel,
       createAutomaticCleanupMode(ctx),
       (sessionID) => progress.events.emit("changed", { sessionID }),
     );
@@ -68,16 +74,12 @@ export default Plugin.define({
         return { snapshot: runner.getProgress(sessionID) };
       },
     });
-    const { variant, ...buildModel } = Model.Ref.parse(PREFERRED_BUILD_MODEL);
     const auto = createAutoRun(ctx, (sessionID, recovery) =>
       runner.execute(
         { sessionID, prompt: { text: "uncommitted" }, delivery: "steer" },
         DESLOP_COMMAND_NAME,
         passes,
-        {
-          model: { ...buildModel, ...(variant !== undefined && { variant }) },
-          recovery,
-        },
+        recovery,
       ),
     );
     const registrations: Array<{ dispose(): Promise<void> }> = [progress];

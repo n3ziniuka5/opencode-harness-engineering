@@ -43,6 +43,7 @@ class StaleAutoTurn extends Error {}
 
 export function createDeslopRunner(
   session: CleanupSession,
+  model: NonNullable<Parent["model"]>,
   resolveAutomaticMode: (
     parent: Parent,
     signal: AbortSignal,
@@ -96,7 +97,7 @@ export function createDeslopRunner(
       invocation: CommandInvocation,
       command: DeslopCommand,
       passes: readonly [CleanupPassDefinition, ...CleanupPassDefinition[]],
-      options?: { model?: Parent["model"]; recovery?: AutoRecovery },
+      recovery?: AutoRecovery,
     ) {
       const argument = parseCleanupMode(invocation.prompt.text);
       if (argument === undefined) {
@@ -110,7 +111,6 @@ export function createDeslopRunner(
       const run: ActiveRun = { controller: new AbortController() };
       active.set(sessionID, run);
       const { signal } = run.controller;
-      const recovery = options?.recovery;
       let snapshot: CleanupProgress = {
         sessionID,
         command,
@@ -173,7 +173,7 @@ export function createDeslopRunner(
           parentID: parent.id,
           title: `${repair ? "Repair " : ""}/${pass.name}`,
           agent: pass.agent,
-          model: parent.model,
+          model,
         });
         signal.throwIfAborted();
         if (
@@ -294,10 +294,8 @@ export function createDeslopRunner(
             index === 0 ? { ...pass, status: "running" } : pass,
           ),
         });
-        const model = options?.model ?? parent.model;
-        const cleanupParent = model ? { ...parent, model } : parent;
-        const firstChild = await admit(cleanupParent, passes[0], mode);
-        const completion = continueRun(cleanupParent, mode, firstChild).then(
+        const firstChild = await admit(parent, passes[0], mode);
+        const completion = continueRun(parent, mode, firstChild).then(
           () => snapshot,
         );
         return { completion };

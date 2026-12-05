@@ -20,7 +20,7 @@ Same-thread follow-ups reuse the relevant child where possible. If Draft asks a 
 
 Generated plans are under `docs/exec-plans/active/`; you can name an existing Markdown plan anywhere in the worktree.
 
-Auto's [routing model preference](../../../README.md#what-it-adds) follows OpenCode's agent and session overrides. Its Build handoffs, automatic cleanup passes, and repairs require `openai/gpt-6.2-sol#high`, including resumed Build children. Standalone Build and manual cleanup keep OpenCode's normal model precedence.
+Auto's [routing model preference](../../../README.md#what-it-adds) follows OpenCode's agent and session overrides. Auto pins fresh and resumed Build handoffs and cleanup repairs to the [bundled Build model](deslop-command.md#follow-progress-and-review). Standalone Build follows OpenCode's normal model precedence.
 
 Auto attempts the bundled [`/deslop uncommitted`](deslop-command.md) sequence at most once per parent session, for a fresh Build child given an `implement <path>` handoff. The plan can come from Draft or already exist. The scope includes pre-existing uncommitted edits and stays `uncommitted` even on a clean default branch. The sidebar reports progress and the parent receives a terminal status.
 
