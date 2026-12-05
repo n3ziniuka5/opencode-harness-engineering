@@ -69,6 +69,7 @@ type Options = {
   }[];
   storage?: Map<string, unknown>;
   assertPermission?: (input: Permission) => Promise<void>;
+  beforePromptAdmission?: (input: Prompt) => Promise<void>;
   createError?: Error;
   childDirectory?: (index: number) => string | undefined;
 };
@@ -189,6 +190,8 @@ export async function setupPlugin(options: Options = {}) {
       } as SessionHooks["prompt"];
       await sessionHooks.prompt?.(event);
       input = { ...input, text: event.prompt.text };
+      if (options.beforePromptAdmission)
+        await options.beforePromptAdmission(input);
       calls.push({ type: "prompt", input });
       const index = prompts.push(input) - 1;
       admissions.get(index)?.(input);
@@ -389,7 +392,7 @@ export async function setupPlugin(options: Options = {}) {
       id: SessionHooks["context"]["sessionID"],
       agent = "build",
     ) {
-      const event = {
+      const event: SessionHooks["context"] = {
         sessionID: id,
         agent: Agent.ID.make(agent),
         system: [],

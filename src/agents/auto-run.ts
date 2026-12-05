@@ -28,6 +28,8 @@ type Candidate = {
     messageID: SessionHook["prompt"]["messageID"];
     linked?: true;
   };
+  parentSteers: Set<History[number]["id"]>;
+  cleanupClaimStarted?: boolean;
   superseded?: boolean;
   checking?: boolean;
 };
@@ -118,29 +120,36 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
     const { call, origin } = candidate;
     if (
       !origin ||
+      disposed ||
+      candidate.controller.signal.aborted ||
       candidate.superseded ||
       parent.agent !== AUTO_AGENT_NAME ||
       parent.revert ||
       !samePlace(parent, origin.parent)
     )
       return;
-    const user = history.findLastIndex((message) => message.type === "user");
-    const tool = history.findIndex((message) => message.id === call.messageID);
-    if (
-      user < 0 ||
-      history[user]?.id !== origin.messageID ||
-      tool <= user ||
-      history
-        .slice(user + 1)
-        .some(
-          (message) =>
-            (message.type === "idle" && message.outcome !== "succeeded") ||
-            (message.type === "agent-switched" &&
-              message.agent !== AUTO_AGENT_NAME),
-        )
-    )
-      return;
-    return history.slice(tool + 1);
+    const userIndex = history.findIndex(
+      (message) => message.type === "user" && message.id === origin.messageID,
+    );
+    const toolIndex = history.findIndex(
+      (message) => message.id === call.messageID,
+    );
+    if (userIndex < 0 || toolIndex <= userIndex) return;
+
+    const invalidated = history.some((message, index) => {
+      if (index <= userIndex) return false;
+      switch (message.type) {
+        case "user":
+          return index < toolIndex || !candidate.parentSteers.has(message.id);
+        case "idle":
+          return message.outcome !== "succeeded";
+        case "agent-switched":
+          return message.agent !== AUTO_AGENT_NAME;
+        default:
+          return false;
+      }
+    });
+    if (!invalidated) return history.slice(toolIndex + 1);
   }
 
   async function currentTurn(candidate: Candidate) {
@@ -278,6 +287,7 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
         description:
           typeof input.description === "string" ? input.description : "",
         controller: new AbortController(),
+        parentSteers: new Set(),
       };
       candidates.set(event.sessionID, candidate);
       const route = { sessionID: event.sessionID };
@@ -287,17 +297,8 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
           ctx.session.context(route),
         ]);
         const user = history.findLast((message) => message.type === "user");
-        if (
-          disposed ||
-          candidate.superseded ||
-          parent.agent !== AUTO_AGENT_NAME ||
-          parent.location.directory !== ctx.location.directory ||
-          !user
-        )
-          throw new Error(
-            "Auto could not confirm the initiating user turn for Build.",
-          );
-        candidate.origin = { parent, messageID: user.id };
+        if (user && parent.location.directory === ctx.location.directory)
+          candidate.origin = { parent, messageID: user.id };
         if (!turnHistory(candidate, parent, history))
           throw new Error(
             "Auto could not confirm the initiating user turn for Build.",
@@ -342,7 +343,17 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
       const existing =
         candidates.get(event.sessionID) ?? builds.get(event.sessionID);
       if (existing) {
-        existing.superseded = true;
+        if (
+          event.sessionID === existing.call.sessionID &&
+          event.delivery === "steer" &&
+          existing.build &&
+          !existing.cleanupClaimStarted &&
+          !existing.superseded
+        ) {
+          existing.parentSteers.add(event.messageID);
+        } else {
+          existing.superseded = true;
+        }
         return;
       }
 
@@ -378,9 +389,21 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
     },
 
     onContext(event: SessionHook["context"]) {
-      const candidate = builds.get(event.sessionID);
-      if (event.agent === "build" && candidate && !candidate.superseded)
-        event.system.push({ type: "text", text: BUILD_INSTRUCTION });
+      if (event.agent === AUTO_AGENT_NAME) {
+        const candidate = candidates.get(event.sessionID);
+        if (!candidate) return;
+        const phase = candidate.cleanupClaimStarted
+          ? "Automatic cleanup is starting, running, or stopping."
+          : "The initial Build or confirmation of its result is in progress.";
+        event.system.push({
+          type: "text",
+          text: `Auto edit gate is active. ${phase} Wait for it to clear before delegating more edits or delivery.`,
+        });
+      } else if (event.agent === "build") {
+        const candidate = builds.get(event.sessionID);
+        if (candidate && !candidate.superseded)
+          event.system.push({ type: "text", text: BUILD_INSTRUCTION });
+      }
     },
 
     async onIdle(event: CleanupIdle) {
@@ -451,7 +474,13 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
         }
 
         const key = `auto/cleanup-attempt/v1/${id}`;
-        if ((await ctx.storage.get(key)) !== undefined) {
+        const claim = await ctx.storage.get(key);
+        const current = await currentTurn(candidate);
+        if (!current || disposed || candidate.superseded) {
+          release(candidate);
+          return;
+        }
+        if (claim !== undefined) {
           release(candidate);
           await report(
             id,
@@ -459,10 +488,7 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
           );
           return;
         }
-        if (disposed || candidate.superseded) {
-          release(candidate);
-          return;
-        }
+        candidate.cleanupClaimStarted = true;
         await ctx.storage.set(key, true);
         void runCleanup(candidate, verificationBlocked ? childID : undefined);
       } catch {

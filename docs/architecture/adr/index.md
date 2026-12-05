@@ -11,6 +11,7 @@ ADR files preserve durable decisions, context, tradeoffs, and consequences. Do n
 | [`2026-11-29-opencode-v2-plugin.md`](2026-11-29-opencode-v2-plugin.md) | One host major per plugin major, with OpenCode v2 owning config precedence. | You are changing SDK integration, compatibility, or registration order. |
 | [`2026-12-01-auto-agent-orchestration.md`](2026-12-01-auto-agent-orchestration.md) | Native specialist delegation and an at-most-once cleanup claim. | You are changing Auto's handoff, settlement, or persistence. |
 | [`2026-12-02-auto-cleanup-repair.md`](2026-12-02-auto-cleanup-repair.md) | Auto-only repair at the current cleanup pass, under the original claim. | You are changing recovery eligibility, pass sequencing, or delivery after repair. |
+| [`2026-12-05-auto-workflow-ownership.md`](2026-12-05-auto-workflow-ownership.md) | Preserve initial Build ownership through parent steering and expose the live edit gate in Auto's context. | You are changing Auto turn validation, supersession, or the edit gate. |
 
 ## Naming
 
