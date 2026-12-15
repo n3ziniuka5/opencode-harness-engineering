@@ -12,4 +12,4 @@ Keep repair inside the shared runner under the original cleanup claim. Auto alon
 
 ## Consequences
 
-Repair does not replace the original Build's verification outcome: delivery still depends on that outcome and the result of the whole cleanup run. See the [Auto repair workflow](../../features/opencode-plugin/auto-agent.md#recover-from-a-cleanup-failure) for user-visible behavior.
+Repair does not replace the original Build's verification outcome. See the [Auto workflow](../../features/opencode-plugin/auto-agent.md#recover-from-a-cleanup-failure) for current recovery and delivery rules.

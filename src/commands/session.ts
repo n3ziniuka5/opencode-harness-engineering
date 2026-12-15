@@ -15,6 +15,8 @@ type Attachments = Pick<PromptInput, "files" | "agents" | "skills">;
 type CommandPrompt = Pick<CommandInvocation, "prompt" | "delivery"> &
   Pick<PromptInput, "sessionID">;
 type Admission = Awaited<ReturnType<CommandSession["prompt"]>>;
+type SessionInfo = Awaited<ReturnType<CommandSession["get"]>>;
+type History = Awaited<ReturnType<CommandSession["context"]>>;
 
 export async function submitCommandPrompt(
   session: Pick<CommandSession, "prompt">,
@@ -48,51 +50,145 @@ export async function awaitCleanupDelegates(
   );
 }
 
-export async function awaitCleanupResult(
-  session: Pick<CommandSession, "wait" | "get" | "context">,
+// Host notifications can nudge a read without starting a second reader.
+export class ResultWatch {
+  revision = 0;
+  private wake?: () => void;
+
+  notify() {
+    this.revision++;
+    this.wake?.();
+  }
+
+  async reconcile<T>(
+    read: (signal: AbortSignal) => Promise<T | undefined>,
+    signal: AbortSignal,
+    windowMs = 2_000,
+  ): Promise<T | undefined> {
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), windowMs);
+    const reading = AbortSignal.any([signal, deadline.signal]);
+    try {
+      while (!reading.aborted) {
+        const revision = this.revision;
+        const result = await read(reading);
+        reading.throwIfAborted();
+        if (result !== undefined) return result;
+        if (revision !== this.revision) continue;
+        await new Promise<void>((resolve) => {
+          const retry = setTimeout(wake, 100);
+          function wake() {
+            clearTimeout(retry);
+            reading.removeEventListener("abort", wake);
+            resolve();
+          }
+          this.wake = wake;
+          reading.addEventListener("abort", wake, { once: true });
+        });
+        delete this.wake;
+      }
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!deadline.signal.aborted) throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+    signal.throwIfAborted();
+  }
+}
+
+export function settledOutcome({ outcome, time }: SessionInfo) {
+  if (time.idle !== undefined && time.idle >= (time.busy ?? 0)) return outcome;
+}
+
+export function recordedExecution(
+  history: History,
+  child: SessionInfo,
+  after: number,
+):
+  | {
+      end: number;
+      outcome: SessionInfo["outcome"];
+      assistant: Extract<History[number], { type: "assistant" }> | undefined;
+    }
+  | undefined {
+  const end = history.findLastIndex((message) => message.type === "idle");
+  const idle = history[end];
+  const outcome = settledOutcome(child);
+  // The host records the terminal timestamp in both projections of the same execution.
+  if (
+    end <= after ||
+    idle?.type !== "idle" ||
+    idle.time.created !== child.time.idle ||
+    idle.outcome !== outcome ||
+    history.slice(end + 1).some((message) => message.type === "assistant")
+  )
+    return;
+  const start = history.findLastIndex(
+    (message, index) => index < end && message.type === "idle",
+  );
+  const assistant = history
+    .slice(Math.max(start, after) + 1, end)
+    .findLast((message) => message.type === "assistant");
+  return { end, outcome, assistant };
+}
+
+export async function readCleanupResult(
+  session: Pick<CommandSession, "get" | "context">,
   childID: SessionID,
+  expectedAdmission: Admission["id"],
+  allowRepair: boolean,
   signal: AbortSignal,
-  expectedAdmission?: Admission["id"],
 ): Promise<CleanupResult | undefined> {
   const input = { sessionID: childID };
-  await session.wait(input, { signal });
-  const { outcome, time, revert } = await session.get(input, { signal });
-  if (!outcome || time.idle === undefined || time.idle < (time.busy ?? 0)) {
-    return undefined;
+  const messages = await session.context(input, { signal });
+  // Compare history with a fresh session read so a wake during the history
+  // lookup cannot pair an older idle projection with the old final reply.
+  const child = await session.get(input, { signal });
+  const unconfirmed = {
+    status: "failed",
+    reason: "result_unconfirmed",
+  } as const;
+  if (child.revert || child.agent !== "build") return unconfirmed;
+  const user = messages.findLastIndex((message) => message.type === "user");
+  const admission = messages[user];
+  if (admission?.type !== "user") return;
+  if (admission.id !== expectedAdmission) {
+    // A prompt acknowledgement can precede its promotion into history.
+    if (messages.some((message) => message.id === expectedAdmission))
+      return unconfirmed;
+    return;
   }
-  if (outcome === "interrupted") {
+
+  const execution = recordedExecution(messages, child, user);
+  if (!execution) return;
+  const { outcome } = execution;
+  const priorStop = messages
+    .slice(user + 1, execution.end)
+    .find(
+      (message) => message.type === "idle" && message.outcome !== "succeeded",
+    );
+  if (
+    outcome === "interrupted" ||
+    (priorStop?.type === "idle" && priorStop.outcome === "interrupted")
+  ) {
     return { status: "cancelled", reason: "interrupted" };
   }
-  if (outcome === "failed") {
+  if (outcome === "failed" || priorStop?.type === "idle") {
     return { status: "failed", reason: "execution_failed" };
   }
-  if (outcome !== "succeeded") return undefined;
+  if (outcome !== "succeeded") return;
 
-  const messages = await session.context(input, { signal });
-  let execution = messages;
-  if (expectedAdmission !== undefined) {
-    const user = messages.findLastIndex((message) => message.type === "user");
-    if (revert || messages[user]?.id !== expectedAdmission) {
-      return { status: "failed", reason: "result_unconfirmed" };
-    }
-    execution = messages.slice(user + 1);
-  }
-  const assistant = execution.findLast(
-    (message) => message.type === "assistant",
-  );
-  if (assistant?.error || assistant?.finish === "error") {
+  const { assistant } = execution;
+  if (!assistant) return;
+  if (assistant.error || assistant.finish === "error") {
     return { status: "failed", reason: "execution_failed" };
   }
-  if (
-    expectedAdmission !== undefined &&
-    (assistant?.agent !== "build" || !assistant.finish)
-  ) {
-    return { status: "failed", reason: "result_unconfirmed" };
-  }
-  const text =
-    assistant?.content
-      .flatMap((part) => (part.type === "text" ? [part.text] : []))
-      .join("\n") ?? "";
+  if (assistant.agent !== "build") return unconfirmed;
+  if (!assistant.finish || assistant.finish === "tool-calls") return;
+  const text = assistant.content
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join("\n");
   switch (resultMarker(text, "Deslop")) {
     case "completed":
       return { status: "succeeded" };
@@ -102,10 +198,10 @@ export async function awaitCleanupResult(
       return {
         status: "failed",
         reason: "execution_failed",
-        ...(expectedAdmission !== undefined && { reportedFailure: text }),
+        ...(allowRepair && { reportedFailure: text }),
       };
     default:
-      return { status: "failed", reason: "result_unconfirmed" };
+      return;
   }
 }
 

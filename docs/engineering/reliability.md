@@ -14,4 +14,4 @@ See [validation](validation.md) for check and build commands and [current test s
 
 - If a configured default agent is unavailable, including a stale `default_agent: "plan"`, OpenCode can fall back to `build`. Remove the stale setting to use Auto, or select `draft` explicitly for plan-first work.
 - The cleanup commands do not submit a prompt if child creation fails. They stop without edits if the child cannot delegate to `explore`.
-- Reload discards Auto's pending Build tracking. See [automatic cleanup recovery](../features/opencode-plugin/auto-agent.md#follow-implementation-and-cleanup) if a run is lost or unconfirmed.
+- Reload discards Auto's pending Build tracking. See [automatic cleanup recovery](../features/opencode-plugin/auto-agent.md#recover-from-a-cleanup-failure) if a run is lost or unconfirmed.

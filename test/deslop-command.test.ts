@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import type { CleanupProgress } from "../src/deslop-progress-rpc.js";
 import { gitFixture } from "./git-fixture.js";
 import {
@@ -12,6 +13,116 @@ import {
 const commands = ["deslop-tests", "deslop-complexity", "deslop-docs"];
 const statuses = (snapshot: CleanupProgress | null) =>
   snapshot?.passes.map(({ status }) => status);
+
+test("manual deslop advances each pass once when the first result appears more than two seconds after wait", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const fixture = await setupPlugin();
+  t.after(fixture.dispose);
+  await fixture.command("deslop").execute(invoke("uncommitted"));
+  const tests = (await fixture.whenAdmitted(0)).sessionID;
+  t.mock.timers.tick(5_000);
+  assert.equal((await fixture.snapshot())?.passes[0]?.status, "running");
+  fixture.releaseWait(tests);
+  await setImmediate();
+  t.mock.timers.tick(3_200);
+  await setImmediate();
+  assert.deepEqual(statuses(await fixture.snapshot()), [
+    "running",
+    "pending",
+    "pending",
+  ]);
+  fixture.recordOutcome(tests, "succeeded");
+  t.mock.timers.tick(100);
+  await setImmediate();
+  assert.equal(fixture.prompts.length, 1);
+  fixture.recordCompletionHistory(tests, {
+    outcome: "succeeded",
+    text: "Deslop result: completed",
+  });
+  // The host's terminal event triggers a read without another timer tick.
+  fixture.executionEvent(tests, "session.execution.succeeded");
+  const complexity = await fixture.whenAdmitted(1);
+  assert.deepEqual(statuses(await fixture.snapshot()), [
+    "succeeded",
+    "running",
+    "pending",
+  ]);
+  assert.equal(fixture.prompts.length, 2);
+  fixture.complete(complexity.sessionID);
+  fixture.complete((await fixture.whenAdmitted(2)).sessionID);
+  await fixture.whenProgress(
+    (run) => run?.passes.every(({ status }) => status === "succeeded") === true,
+  );
+  assert.equal(fixture.prompts.length, 3);
+  assert.deepEqual(fixture.interruptions, []);
+});
+
+test("manual deslop waits for a new execution observed during result confirmation", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const fixture = await setupPlugin();
+  t.after(fixture.dispose);
+  await fixture.command("deslop").execute(invoke("uncommitted"));
+  const tests = (await fixture.whenAdmitted(0)).sessionID;
+  fixture.recordCompletionHistory(tests, { outcome: "succeeded", idleAt: 1 });
+  fixture.releaseWait(tests);
+  await setImmediate();
+  t.mock.timers.tick(3_200);
+  await setImmediate();
+
+  fixture.holdWait(tests);
+  fixture.executionEvent(tests, "session.execution.started");
+  await setImmediate();
+  t.mock.timers.tick(5_000);
+  await setImmediate();
+  assert.deepEqual(statuses(await fixture.snapshot()), [
+    "running",
+    "pending",
+    "pending",
+  ]);
+  assert.equal(fixture.prompts.length, 1);
+  fixture.complete(tests);
+  await fixture.whenAdmitted(1);
+  assert.equal((await fixture.snapshot())?.passes[0]?.status, "succeeded");
+  assert.deepEqual(fixture.interruptions, []);
+});
+
+test("a stale marker cannot advance the run, and a late result cannot affect a replacement run", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const fixture = await setupPlugin();
+  t.after(fixture.dispose);
+  await fixture.command("deslop").execute(invoke("uncommitted"));
+  const tests = (await fixture.whenAdmitted(0)).sessionID as typeof sessionID;
+  fixture.recordCompletionHistory(tests, {
+    outcome: "succeeded",
+    idleAt: 1,
+    text: "Deslop result: completed",
+  });
+  fixture.recordOutcome(tests, "succeeded");
+  fixture.releaseWait(tests);
+  await setImmediate();
+  assert.equal((await fixture.snapshot())?.passes[0]?.status, "running");
+
+  // The current idle is now visible, but only the previous execution replied.
+  fixture.recordCompletionHistory(tests, { outcome: "succeeded" });
+  fixture.executionEvent(tests, "session.execution.succeeded");
+  await setImmediate();
+  assert.equal((await fixture.snapshot())?.passes[0]?.status, "running");
+
+  t.mock.timers.tick(5_000);
+  const closed = await fixture.whenProgress(
+    (run) => run?.passes[0]?.reason === "result_unconfirmed",
+  );
+  assert.deepEqual(statuses(closed), ["failed", "skipped", "skipped"]);
+  assert.deepEqual(fixture.interruptions, []);
+
+  await fixture.command("deslop-tests").execute(invoke("uncommitted"));
+  fixture.complete(tests);
+  await fixture.onIdle({ sessionID: tests, background: [] });
+  assert.equal(fixture.prompts.length, 2);
+  assert.deepEqual(statuses(await fixture.snapshot()), ["running"]);
+  fixture.complete((await fixture.whenAdmitted(1)).sessionID);
+  await fixture.whenProgress((run) => run?.passes[0]?.status === "succeeded");
+});
 
 test("deslop moves through the bundled passes exactly once using the initially selected mode", async (t) => {
   const { root, git, write } = gitFixture(t);
@@ -211,6 +322,12 @@ for (const scenario of [
     reason: "result_unconfirmed",
   },
   {
+    label: "marker from a different prompt in the same child",
+    differentPrompt: true,
+    completion: { outcome: "succeeded", text: "Deslop result: completed" },
+    reason: "result_unconfirmed",
+  },
+  {
     label: "fenced marker",
     completion: {
       outcome: "succeeded",
@@ -227,12 +344,6 @@ for (const scenario of [
     reason: "result_unconfirmed",
   },
   {
-    label: "missing idle outcome",
-    completion: { text: "Deslop result: completed" },
-    reason: "result_unconfirmed",
-    interrupt: true,
-  },
-  {
     label: "wait error",
     completion: { waitError: new Error("SDK failed") },
     reason: "execution_failed",
@@ -240,12 +351,33 @@ for (const scenario of [
   },
 ] as const) {
   test(`deslop stops later passes: ${scenario.label}`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     const fixture = await setupPlugin();
     t.after(fixture.dispose);
     await fixture.command("deslop").execute(invoke("full"));
     fixture.complete((await fixture.whenAdmitted(0)).sessionID);
     const child = await fixture.whenAdmitted(1);
+    if ("differentPrompt" in scenario)
+      await fixture.session.prompt({
+        sessionID: child.sessionID,
+        text: "A separate request.",
+      });
     fixture.complete(child.sessionID, scenario.completion);
+    await setImmediate();
+    if ("interrupt" in scenario) {
+      assert.equal((await fixture.snapshot())?.passes[1]?.status, "running");
+      await assert.rejects(
+        fixture.command("deslop").execute(invoke("uncommitted")),
+        /already active/,
+      );
+      fixture.holdWait(child.sessionID);
+      fixture.complete(child.sessionID, { outcome: "failed" });
+      await fixture.onIdle({
+        sessionID: child.sessionID as typeof sessionID,
+        background: [],
+      });
+    }
+    t.mock.timers.tick(5_000);
     const stopped = await fixture.whenProgress(
       (run) => run?.passes[2]?.status === "skipped",
     );
@@ -255,7 +387,7 @@ for (const scenario of [
       "skipped",
     ]);
     assert.equal(stopped?.passes[1]?.reason, scenario.reason);
-    assert.equal(fixture.prompts.length, 2);
+    assert.equal(fixture.prompts.length, "differentPrompt" in scenario ? 3 : 2);
     assert.deepEqual(
       fixture.interruptions,
       "interrupt" in scenario ? [child.sessionID] : [],

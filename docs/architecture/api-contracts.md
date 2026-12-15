@@ -36,7 +36,13 @@ Source of truth: `src/commands/` and the [command feature docs](../features/open
 
 The cleanup executors trim input and validate it against the [shared mode rules](../features/opencode-plugin/deslop-command.md#select-a-scope). Invalid input yields `Usage: /<command> [uncommitted|branch|full]` before any session calls.
 
-Once the scope is resolved, the executor admits the first child prompt before returning. Each linked `build` child uses the [shared cleanup model](../features/opencode-plugin/deslop-command.md#follow-progress-and-review). The executor forwards attachments and delivery and ends the prompt with the resolved mode line. Before advancing `/deslop`, the runner waits for the child, then checks the recorded outcome and the last assistant message. Both must indicate success: the message must end with the plain-text marker `Deslop result: completed`. [Auto's automatic cleanup](../features/opencode-plugin/auto-agent.md#follow-implementation-and-cleanup) calls the runner directly, outside slash-command resolution.
+Once the scope is resolved, the executor admits the first child prompt before returning. Each linked `build` child uses the [shared cleanup model](../features/opencode-plugin/deslop-command.md#follow-progress-and-review). The executor forwards attachments and delivery and ends the prompt with the resolved mode line. [Auto's automatic cleanup](../features/opencode-plugin/auto-agent.md#follow-implementation-and-cleanup) calls the runner directly, outside slash-command resolution.
+
+The runner does not pass Auto's implementation path or admission identity to cleanup or repair.
+
+To advance, the runner requires a successful terminal outcome and the final Build reply ending in the plain-text marker `Deslop result: completed`, both from the latest recorded execution of the admitted prompt. Cancellation requires a recorded interruption.
+
+The idle hook can fire before the terminal outcome is recorded. Terminal notifications prompt a fresh read of persisted evidence. A new execution during confirmation requires another [writer settlement](adr/2026-12-10-cleanup-writer-settlement.md) check. After settlement, result confirmation has a five-second window for manual passes and a two-second window for automatic passes. Late evidence cannot change a closed run's result.
 
 Both server entrypoints export the `DESLOP_DOCS_COMMAND_*`, `DESLOP_TESTS_COMMAND_*`, and `DESLOP_COMPLEXITY_COMMAND_*` name, description, template, and config constants. The exported `*_TEMPLATE` and `*_CONFIG.template` values are strings with conditional scope instructions keyed to the final mode line. The old `DOCS_CLEANUP_COMMAND_*` and `TESTS_CLEANUP_COMMAND_*` export names remain aliases; they do not register additional slash commands.
 

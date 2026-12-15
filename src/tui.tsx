@@ -49,6 +49,8 @@ function scopeLabel(scope: CleanupScope, spinner: string) {
 
 function passLabel(pass: CleanupPassProgress, spinner: string) {
   const command = `/${pass.command}`;
+  if (pass.reason === "result_unconfirmed")
+    return `${command} — ${passMessages.result_unconfirmed}`;
   switch (pass.status) {
     case "succeeded":
       return `✓ ${command}`;
@@ -212,10 +214,11 @@ function DeslopSidebar(props: {
                 fg={
                   pass.status === "succeeded"
                     ? context.theme.text.feedback.success.base
-                    : pass.status === "failed"
-                      ? context.theme.text.feedback.error.base
-                      : pass.status === "cancelled"
-                        ? context.theme.text.feedback.warning.base
+                    : pass.status === "cancelled" ||
+                        pass.reason === "result_unconfirmed"
+                      ? context.theme.text.feedback.warning.base
+                      : pass.status === "failed"
+                        ? context.theme.text.feedback.error.base
                         : pass.status === "running"
                           ? context.theme.text.base
                           : context.theme.text.muted

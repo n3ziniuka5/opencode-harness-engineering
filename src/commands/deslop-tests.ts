@@ -20,20 +20,20 @@ function renderTestsPrompt(mode?: CleanupMode): string {
 ${cleanupCandidateDiscoverySection({
   mode,
   modeLinePrefix: MODE_LINE,
-  candidateFocus: `Locate eligible authored tests using the repository's runner conventions.${
+  candidateFocus: `Recognize authored test chunks by runner syntax, including inline tests in ordinary source files.${
     diffMode
-      ? " In diff modes, map pre-edit hunks to surviving changed cases, cases in new test files, or scenarios affected by changes to test-only setup or fixtures. Source-only changes, pure renames, and deletions do not seed edits."
+      ? " In diff modes, inspect screened changed source hunks and new source contents regardless of path or filename. Identify surviving new or changed cases or cases affected by changed test-only support. Production-only changes, pure renames, and deletions do not seed edits."
       : ""
   }`,
 })}
 
 ## Review coverage and edit
 
-Edit only authored tests and directly related test-only setup or fixtures needed for a specific cleanup. Never edit production code or runner or coverage configuration.${
+Edit only authored test chunks and test-only support needed for a specific cleanup. In mixed files, leave production code untouched. Never edit runner or coverage configuration.${
     diffMode
       ? `
 
-In diff modes, before editing an unchanged case, name the affected seed and identify the same observable behavior, inputs or preconditions, and relevant dependency boundary in both cases. A direct overlap in another test file is eligible only as needed for that specific consolidation. Do not clean up unrelated neighbors or follow chains of overlaps. If evidence or guidance is insufficient, retain the case and report the uncertainty.`
+In diff modes, edit an unchanged case only to consolidate a direct overlap with a named seed: same observable behavior, inputs or preconditions, and dependency boundary. This can cross files. Leave unrelated neighbors, chains of overlaps, and uncertain cases alone.`
       : ""
   }
 

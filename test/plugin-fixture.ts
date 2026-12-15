@@ -17,7 +17,7 @@ type Command = Parameters<Parameters<CommandTransform>[0]["add"]>[0];
 type Invocation = Parameters<Command["execute"]>[0];
 type Session = Pick<
   Context["session"],
-  "get" | "create" | "prompt" | "wait" | "context" | "interrupt"
+  "get" | "create" | "prompt" | "wait" | "context" | "interrupt" | "list"
 >;
 type SessionInfo = Awaited<ReturnType<Session["get"]>>;
 type GetSession = Parameters<Session["get"]>[0];
@@ -28,6 +28,15 @@ type Message = Awaited<ReturnType<Session["context"]>>[number];
 type SessionHooks = import("@opencode/plugin/promise/session").SessionHooks;
 type ToolHooks = import("@opencode/plugin/promise/tool").ToolHooks;
 type Synthetic = Parameters<Context["session"]["synthetic"]>[0];
+type SessionEvent =
+  | {
+      type: "session.execution.interrupted";
+      data: { sessionID: typeof sessionID; reason: "user" };
+    }
+  | {
+      type: "session.execution.started" | "session.execution.succeeded";
+      data: { sessionID: typeof sessionID };
+    };
 type Handlers<Hooks> = {
   [Name in keyof Hooks]?: (event: Hooks[Name]) => void | Promise<void>;
 };
@@ -70,12 +79,14 @@ type Options = {
   storage?: Map<string, unknown>;
   assertPermission?: (input: Permission) => Promise<void>;
   beforePromptAdmission?: (input: Prompt) => Promise<void>;
+  deliverSynthetic?: (input: Synthetic) => Promise<void>;
   createError?: Error;
   childDirectory?: (index: number) => string | undefined;
 };
 
 type Completion = {
   outcome?: SessionInfo["outcome"];
+  idleAt?: number;
   text?: string;
   earlierText?: string;
   assistantFailed?: boolean;
@@ -104,7 +115,7 @@ export async function setupPlugin(options: Options = {}) {
   const storage = options.storage ?? new Map<string, unknown>();
   const parentHistory: Message[] = [];
   const synthetic: Synthetic[] = [];
-  const status = Promise.withResolvers<Synthetic>();
+  const statuses = new Map<number, (status: Synthetic) => void>();
   const children = new Map<
     string,
     {
@@ -123,6 +134,7 @@ export async function setupPlugin(options: Options = {}) {
     | undefined;
   const sessionHooks: Handlers<SessionHooks> = {};
   const toolHooks: Handlers<ToolHooks> = {};
+  let publishEvent: ((event: SessionEvent) => void) | undefined;
   let nextMessage = 0;
   function messageID() {
     return `msg_fixture_${++nextMessage}` as Message["id"];
@@ -139,11 +151,48 @@ export async function setupPlugin(options: Options = {}) {
     };
   }
 
+  function recordOutcome(id: string, outcome: SessionInfo["outcome"]) {
+    const current = child(id);
+    current.completion = { outcome };
+  }
+
+  function recordCompletionHistory(id: string, completion: Completion) {
+    const current = child(id);
+    for (const text of [completion.earlierText, completion.text])
+      if (text !== undefined)
+        current.history.push(
+          assistant(text, current.info.agent, completion.assistantFailed),
+        );
+    if (completion.outcome)
+      current.history.push({
+        id: messageID(),
+        type: "idle",
+        time: { created: completion.idleAt ?? 2 },
+        outcome: completion.outcome,
+      });
+  }
+
   async function onIdle(event: CleanupIdle) {
     assert.ok(sessionHooks["experimental.idle"]);
     await sessionHooks["experimental.idle"](event);
   }
+
+  function whenSynthetic(index = 0) {
+    const notice = synthetic[index];
+    if (notice) return Promise.resolve(notice);
+    const pending = Promise.withResolvers<Synthetic>();
+    statuses.set(index, pending.resolve);
+    return pending.promise;
+  }
   const session: Session = {
+    async list(input) {
+      return {
+        data: [...children.values()]
+          .map(({ info }) => info)
+          .filter((child) => child.parentID === input?.parentID),
+        cursor: {},
+      };
+    },
     async get(input) {
       calls.push({ type: "get", input });
       if (input.sessionID === sessionID || input.sessionID === otherSessionID) {
@@ -164,7 +213,9 @@ export async function setupPlugin(options: Options = {}) {
       if (options.createError) throw options.createError;
       assert.ok(input.parentID);
       const index = children.size;
-      const id = index === 0 ? childSessionID : `${childSessionID}_${index}`;
+      const id = (
+        index === 0 ? childSessionID : `${childSessionID}_${index}`
+      ) as SessionInfo["id"];
       const directory = options.childDirectory?.(index);
       const info = {
         ...parent,
@@ -180,7 +231,8 @@ export async function setupPlugin(options: Options = {}) {
       children.set(id, { info, waiting: Promise.withResolvers(), history: [] });
       return info;
     },
-    async prompt(input) {
+    async prompt(input, { signal } = {}) {
+      signal?.throwIfAborted();
       const id = messageID();
       const event = {
         sessionID: input.sessionID,
@@ -192,6 +244,7 @@ export async function setupPlugin(options: Options = {}) {
       input = { ...input, text: event.prompt.text };
       if (options.beforePromptAdmission)
         await options.beforePromptAdmission(input);
+      signal?.throwIfAborted();
       calls.push({ type: "prompt", input });
       const index = prompts.push(input) - 1;
       admissions.get(index)?.(input);
@@ -216,15 +269,18 @@ export async function setupPlugin(options: Options = {}) {
       };
     },
     async wait({ sessionID }, { signal } = {}) {
+      signal?.throwIfAborted();
       waits.push(sessionID);
       const current = child(sessionID);
-      const abort = () =>
-        current.waiting.resolve({ waitError: new Error("Wait aborted") });
+      const cancelled = Promise.withResolvers<never>();
+      const abort = () => cancelled.reject(signal?.reason);
       signal?.addEventListener("abort", abort, { once: true });
       try {
-        const completion = await current.waiting.promise;
+        const completion = await Promise.race([
+          current.waiting.promise,
+          cancelled.promise,
+        ]);
         if (completion.waitError) throw completion.waitError;
-        current.completion = completion;
       } finally {
         signal?.removeEventListener("abort", abort);
       }
@@ -281,6 +337,24 @@ export async function setupPlugin(options: Options = {}) {
       },
       async set(key: string, value: unknown) {
         storage.set(key, value);
+      },
+    },
+    event: {
+      async *subscribe({ signal }: { signal: AbortSignal }) {
+        let next = Promise.withResolvers<SessionEvent | undefined>();
+        const stop = () => next.resolve(undefined);
+        signal.addEventListener("abort", stop, { once: true });
+        try {
+          while (!signal.aborted) {
+            publishEvent = next.resolve;
+            const event = await next.promise;
+            if (!event) return;
+            next = Promise.withResolvers();
+            yield event;
+          }
+        } finally {
+          signal.removeEventListener("abort", stop);
+        }
       },
     },
     model: {
@@ -341,8 +415,10 @@ export async function setupPlugin(options: Options = {}) {
     session: {
       ...session,
       async synthetic(input: Synthetic) {
-        synthetic.push(input);
-        status.resolve(input);
+        await options.deliverSynthetic?.(input);
+        const index = synthetic.push(input) - 1;
+        statuses.get(index)?.(input);
+        statuses.delete(index);
       },
       async hook<Name extends keyof SessionHooks>(
         name: Name,
@@ -376,9 +452,27 @@ export async function setupPlugin(options: Options = {}) {
     session,
     storage,
     synthetic,
-    whenSynthetic: status.promise,
+    whenSynthetic,
     toolHooks,
     onIdle,
+    executionEvent(
+      id: string,
+      type: "session.execution.started" | "session.execution.succeeded",
+    ) {
+      publishEvent?.({ type, data: { sessionID: id as typeof sessionID } });
+    },
+    interruptParent() {
+      parentHistory.push({
+        id: messageID(),
+        type: "idle",
+        outcome: "interrupted",
+        time: { created: nextMessage },
+      });
+      publishEvent?.({
+        type: "session.execution.interrupted",
+        data: { sessionID, reason: "user" },
+      });
+    },
     async reload() {
       await teardown?.();
       teardown = await plugin.setup(context as unknown as Context);
@@ -451,6 +545,23 @@ export async function setupPlugin(options: Options = {}) {
       admissions.set(index, pending.resolve);
       return pending.promise;
     },
+    recordOutcome,
+    recordCompletionHistory,
+    finishShell(id: string, shellID: string) {
+      child(id).history.push({
+        id: messageID(),
+        type: "synthetic",
+        time: { created: nextMessage },
+        text: "The detached fixture command exited.",
+        metadata: { source: "shell", state: "completed", shellID },
+      });
+    },
+    holdWait(id: string) {
+      child(id).waiting = Promise.withResolvers();
+    },
+    releaseWait(id: string, completion: Completion = {}) {
+      child(id).waiting.resolve(completion);
+    },
     complete(
       id: string,
       completion: Completion = {
@@ -458,14 +569,9 @@ export async function setupPlugin(options: Options = {}) {
         text: "No eligible work.\nDeslop result: completed",
       },
     ) {
-      const current = child(id);
-      current.completion = completion;
-      for (const text of [completion.earlierText, completion.text])
-        if (text !== undefined)
-          current.history.push(
-            assistant(text, current.info.agent, completion.assistantFailed),
-          );
-      current.waiting.resolve(completion);
+      recordOutcome(id, completion.outcome);
+      recordCompletionHistory(id, completion);
+      child(id).waiting.resolve(completion);
     },
     whenProgress(
       predicate: (snapshot: CleanupProgress | null) => boolean,
