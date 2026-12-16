@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.1.0](https://github.com/n3ziniuka5/opencode-harness-engineering/compare/v2.0.0...v2.1.0) (2026-12-16)
+
+
+### Features
+
+* ability to steer the Auto agent as it's working by issuing additional prompts ([#61](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/61)) ([584566e](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/584566e601ef9d39e3254ac532a99badeb354148))
+
+
+### Bug Fixes
+
+* don't use Astra for /deslop commands when ran from Auto agent. Use Sol instead ([#59](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/59)) ([b26bae4](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/b26bae439b737eff1a62d2224833efee29956012))
+* more reliable deslop running after implementation on the auto agent ([#62](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/62)) ([20de042](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/20de042c48ef8d63cd3bb7292c3e81956303115c))
+* short-circuit /deslop processes if no changes qualify ([#60](https://github.com/n3ziniuka5/opencode-harness-engineering/issues/60)) ([fb17cf4](https://github.com/n3ziniuka5/opencode-harness-engineering/commit/fb17cf4264e2d53af2874ae0eea42c5fe0cbca80))
+
 ## [2.0.0](https://github.com/n3ziniuka5/opencode-harness-engineering/compare/v1.7.0...v2.0.0) (2026-12-03)
 
 
