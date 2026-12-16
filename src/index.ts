@@ -76,16 +76,21 @@ export default Plugin.define({
         return { snapshot: runner.getProgress(sessionID) };
       },
     });
-    const auto = createAutoRun(ctx, (sessionID, recovery) =>
-      runner.execute(
-        { sessionID, prompt: { text: "uncommitted" }, delivery: "steer" },
-        DESLOP_COMMAND_NAME,
-        passes,
-        recovery,
-      ),
+    const auto = createAutoRun(
+      ctx,
+      (sessionID, recovery) =>
+        runner.execute(
+          { sessionID, prompt: { text: "uncommitted" }, delivery: "steer" },
+          DESLOP_COMMAND_NAME,
+          passes,
+          recovery,
+        ),
+      runner.writerStatus,
     );
+    const events = new AbortController();
     const registrations: Array<{ dispose(): Promise<void> }> = [progress];
     async function dispose() {
+      events.abort();
       auto.dispose();
       await runner.dispose();
       await Promise.all(
@@ -130,6 +135,36 @@ export default Plugin.define({
           });
         }),
       );
+      void (async () => {
+        for await (const event of ctx.event.subscribe({
+          types: [
+            "session.execution.started",
+            "session.execution.succeeded",
+            "session.execution.failed",
+            "session.execution.interrupted",
+            "session.agent.selected",
+            "session.revert.staged",
+          ],
+          signal: events.signal,
+        })) {
+          if (
+            event.type === "session.agent.selected" ||
+            event.type === "session.revert.staged"
+          ) {
+            auto.onParentChange(event.data.sessionID);
+            continue;
+          }
+          runner.onExecution(
+            event.data.sessionID,
+            event.type === "session.execution.started",
+          );
+          if (
+            event.type === "session.execution.interrupted" &&
+            event.data.reason === "user"
+          )
+            auto.onParentChange(event.data.sessionID);
+        }
+      })().catch(() => undefined);
       registrations.push(
         await ctx.tool.hook("execute.before", auto.beforeTool),
       );

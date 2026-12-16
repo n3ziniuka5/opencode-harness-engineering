@@ -17,9 +17,10 @@ If the available harness cannot supply meaningful automated reproduction, docume
 ## Current Test Scope
 
 - `test/plugin.test.ts` covers the v2 export, default nomination, native-agent handling, replay isolation, preferred models, permissions, and prompt boundaries.
-- `test/auto-run.test.ts` drives the native hooks and bundled runner together. It covers literal Build admission, native report provenance, model pinning, eligibility for once-only cleanup through parent steering, the live edit gate, bounded repair at the failed pass, and terminal notices.
+- `test/auto-run.test.ts` drives the native hooks and bundled runner together, including plan-independent cleanup. Use controlled barriers to verify handoff deferral during kickoff and between passes, detached work, and delegate wake after parent interruption. Release the native report and recorded Build result independently to exercise delayed confirmation.
 - The command tests invoke registered executors and record session calls. They cover literal arguments, the cleanup commands' mode protocol and usage errors, child routing and creation failures, attachments, and delivery.
-- The cleanup tests use disposable Git repositories to check scope selection and permission resources. They drive child settlement through the registered executor and read the progress RPC to verify pass order, the shared mode, and stop conditions.
+- The cleanup tests use disposable Git repositories to check scope selection and permission resources. They drive child settlement through the registered executor and read the progress RPC to verify pass order, shared mode, and stop conditions.
+- `test/deslop-command.test.ts` uses virtual time to check result confirmation: evidence can arrive after wait, a new execution can invalidate a wait, and stale or late results cannot advance a run.
 - `scripts/check-docs.ts` validates the repository documentation scaffold and acts as a docs guardrail through `pnpm run docs:check`.
 
 ## Host Compatibility
@@ -32,7 +33,9 @@ Check the forwarded attachments and delivery in the observed prompt. Invalid arg
 
 Use an observer that allows prompt admission when checking settlement. In a disposable session, test an idle-parent permission ask, allow, reject, and deny; verify no Git process or child starts before approval. Then confirm `session.wait` followed by `session.get` reports a recorded idle outcome after fast success and interruption.
 
-The server fixtures do not cover terminal rendering or model adherence. Run the terminal client against a local provider with controlled completion markers. Use both `/deslop` and a standalone pass with the built checkout and the packaged plugin. Check that the sidebar switches with the active session and shows one spinner, ordered checkmarks, and blocked, cancelled, and skipped labels.
+The server fixtures do not cover terminal rendering or model adherence. Run the terminal client against a local provider with controlled completion markers. Use both `/deslop` and a standalone pass with the built checkout and the packaged plugin. Check that the sidebar switches with the active session and shows one spinner, ordered checkmarks, and blocked, cancelled, unconfirmed, and skipped labels.
+
+For manual result confirmation, invoke `/deslop uncommitted`. Return a native Explore report and then the tests pass's completed marker. Delay the plugin's reads of the persisted reply and idle record by 3.2 seconds after settlement, within the [manual confirmation window](../architecture/api-contracts.md#command-contract). Check that the sidebar stays running and then advances through all three passes exactly once. Omit the marker in a separate run and verify **Result unconfirmed** with later passes skipped.
 
 For Auto, use a controlled provider to check the native child admission and recorded outcome, the parent wake, and cleanup launch from idle on both the minimum host and the release verification host. Check the actual model requests as well as persisted model references. Include a clean default branch, a conflicting manual command override, and a Draft question surfaced from a child in the terminal.
 
@@ -44,15 +47,21 @@ For automatic repair, have `/deslop-tests` succeed and `/deslop-complexity` fini
 
 Controlled-provider runs on OpenCode 2.4.2 and 2.4.3 passed these orchestration and marker checks.
 
-For steering, hold the initial Build response on the controlled provider. Press **Enter** in the Auto parent and verify `steer` delivery and the same Build child. Release its matching report and confirm the first cleanup admission, sidebar progress through all passes, and one terminal notice. In a separate run, hold a cleanup pass open, steer the parent, and verify an attempted Build handoff is rejected until the pass settles. Then verify a contextual review handoff is admitted, with no later pass or cleanup success notice. In both runs, verify that Git HEAD and the index stay unchanged.
+For steering, hold the implementation Build response on the controlled provider. Press **Enter** in the Auto parent and verify `steer` delivery and the same Build child. Release its matching report and verify cleanup runs in order, the terminal notice identifies the implementation Build, and a contextual handoff can resume that child.
+
+For writer settlement, hold the tests pass open while Auto tries a contextual Build. Verify the tool records a deferral and no Build prompt is admitted. Release the pass and verify all three passes finish in order. Suppress the aggregate notice and retry the contextual handoff after settlement; it should use the original Build. In a separate run, interrupt a pass with a held delegate, release the delegate, and hold the owner's resumed execution. The sidebar must not show cancellation or advance until the resumed owner settles.
 
 ## Prompt Behavior
 
-Evaluate Auto separately with its intended models. In disposable worktrees, check same-thread question and ideation follow-ups, implementation with and without drafting, a revised plan held until approval, an edit after cleanup, and a literal scaffold command. Include a standalone sync with conflict resolution and an implementation with an explicit request to commit. Verify the sync skips drafting and cleanup, the commit follows the terminal cleanup notice, and ordinary implementation leaves the index unchanged. Inspect the child IDs, effective models, native reports, and resulting Git diff and history. Record the host version and model variants.
+Evaluate Auto separately with its intended models. In disposable worktrees, check same-thread question and ideation follow-ups, implementation with and without drafting, a revised plan held until approval, an edit after cleanup, and a literal scaffold command. Include a standalone sync with conflict resolution and an implementation with an explicit request to commit. Verify the sync skips drafting and cleanup, cleanup settles before the commit, and ordinary implementation leaves the index unchanged. Inspect the child IDs, effective models, native reports, and resulting Git diff and history. Record the host version and model variants.
 
 Live runs with Astra high on OpenCode 2.4.3 verified child reuse and the approval checkpoint. The clear request reached cleanup admission in one user turn. For the named-plan case, Sol high Build and all three cleanup passes completed; the review edit reused Build without cleanup. The scaffold check preserved literal focus in Build and ran no cleanup. No run staged or committed changes.
 
-To test review edits after a stale cleanup status, start with an earlier Auto reply saying cleanup is pending in a session with no live gate and no cleanup success notice. Request a small review edit and steer it again. Inspect the contextual Build admissions and unstaged diff, and confirm the index and HEAD are unchanged and no automatic cleanup or delivery starts. The runtime tests cover the gate and current context; they do not prove model adherence.
+To test review edits after a stale cleanup status, start with an earlier Auto reply saying cleanup is pending in a session with no live cleanup and no cleanup success notice. Request a small review edit and steer it again. Inspect the contextual Build admissions and unstaged diff, and confirm the index and HEAD are unchanged and no automatic cleanup or delivery starts. The runtime tests cover admission and current context; they do not prove model adherence.
+
+For an ordered sequence, use a disposable no-remote stack with two selected plans, an unrelated sibling plan, and unrelated staged and unstaged changes. Include test-runner guidance in the fixture and authorize local delivery for each slice. Verify distinct Build children, tests → complexity → docs before each commit, contextual delivery to the correct child, branch order, and preservation of unrelated work. Each commit should contain only its own change and plan deletion.
+
+Repeat with a blocked tests pass and verify that Build reviews and rechecks the slice before delivery. For the checkpoint case, interrupt the pass, suppress the aggregate notice, and require explicit approval. Verify Auto reports uncertainty, can get a read-only diff review from the implementation child, and asks for approval before committing or starting the next slice. Check that the branch, index, and sibling plans stay unchanged while it waits.
 
 A separate OpenCode 2.4.3 run used a local Aviator shim to exercise an actual Git conflict without a remote. Auto sent the sync directly to one Build child, which loaded `av-cli`, staged the resolution, and called `av sync --continue`. No Draft or cleanup ran.
 
@@ -73,6 +82,12 @@ Use a clean feature branch matching `main` for both `/deslop` and standalone `/d
 In a `gh-stack` fixture with an advanced parent tip, have the tests pass leave an unstaged edit. Verify that complexity retains `branch` and uses the direct diff against the parent tip. Interrupt a later pass and check that earlier successes and unstaged edits remain.
 
 For test cleanup, include a changed case and a directly overlapping unchanged case, an independent application invariant, and an unrelated low-value case. Verify the diff modes only reach the affected coverage, including differences from an advanced parent tip in `branch`. Check that `full` reaches the unrelated case, a repeat of `full` adds no churn, and dirty source-only automatic selection does nothing. Include blocked delegation and unresolved required base cases. Use a representative real-dependency scenario to check that consolidation preserves meaningful wiring and outcomes without requiring a new dependency in this plugin.
+
+For diff-mode discovery, include a modified tracked module, committed and staged additions, and a non-ignored untracked source file outside the test directory. Use ordinary source names, including an untracked path with a space. Inspect Explore's trace for worktree-wide listings before path-limited reads. Verify that inline test chunks reach Build while production code and the index stay unchanged.
+
+For an incomplete candidate list, run `/deslop-tests branch` in a disposable repository with a verified base and a new production module containing inline tests. Supply a usable native scan report that omits those tests. Verify Build evaluates the listed candidates, can include the inline chunks when independently verified during review, and runs the required checks without editing production code. In a separate run, supply a failed scan and verify that it blocks before editing, even with a verified base.
+
+On OpenCode 2.4.6, both fixtures consolidated inline tests and passed `cargo test --offline`. With a failed scan and a verified base, Sol high reported blocked without edits.
 
 A disposable Node fixture exercised the real HTTP boundary with a child process and on-disk state. Consolidation kept one live-server test for the receipt response and persistence, plus a separate negative-total regression check.
 

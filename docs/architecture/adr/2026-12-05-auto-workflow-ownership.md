@@ -1,6 +1,6 @@
 # Preserve Auto workflow ownership through Build steering
 
-Status: Accepted
+Status: Superseded for post-claim ownership by [cleanup writer settlement](2026-12-10-cleanup-writer-settlement.md).
 
 ## Context
 

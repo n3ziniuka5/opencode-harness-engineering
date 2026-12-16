@@ -9,9 +9,11 @@ ADR files preserve durable decisions, context, tradeoffs, and consequences. Do n
 | [`2026-05-09-opencode-server-plugin-bundle.md`](2026-05-09-opencode-server-plugin-bundle.md) | Superseded decision to package this repository as an OpenCode server plugin bundle with config-registered agents and commands. | You need historical context for the original package shape and plugin id. |
 | [`2026-05-31-npm-release-automation-and-package-identity.md`](2026-05-31-npm-release-automation-and-package-identity.md) | Current decision for npm package identity, plugin id, Release Please, and npm Trusted Publishing. | You are changing package identity, release automation, or publishing setup. |
 | [`2026-11-29-opencode-v2-plugin.md`](2026-11-29-opencode-v2-plugin.md) | One host major per plugin major, with OpenCode v2 owning config precedence. | You are changing SDK integration, compatibility, or registration order. |
-| [`2026-12-01-auto-agent-orchestration.md`](2026-12-01-auto-agent-orchestration.md) | Native specialist delegation and an at-most-once cleanup claim. | You are changing Auto's handoff, settlement, or persistence. |
+| [`2026-12-01-auto-agent-orchestration.md`](2026-12-01-auto-agent-orchestration.md) | Native specialist delegation and the original parent-wide cleanup claim. | You need the rationale for native delegation and the original claim. |
 | [`2026-12-02-auto-cleanup-repair.md`](2026-12-02-auto-cleanup-repair.md) | Auto-only repair at the current cleanup pass, under the original claim. | You are changing recovery eligibility, pass sequencing, or delivery after repair. |
-| [`2026-12-05-auto-workflow-ownership.md`](2026-12-05-auto-workflow-ownership.md) | Preserve initial Build ownership through parent steering and expose the live edit gate in Auto's context. | You are changing Auto turn validation, supersession, or the edit gate. |
+| [`2026-12-05-auto-workflow-ownership.md`](2026-12-05-auto-workflow-ownership.md) | Preserve initial Build ownership through parent steering; original edit-gate decision. | You need the rationale for accepting steered input before the cleanup claim. |
+| [`2026-12-10-per-admission-auto-cleanup.md`](2026-12-10-per-admission-auto-cleanup.md) | Claim cleanup per implementation admission and keep notices advisory. | You are changing Auto settlement, ownership, or delivery coordination. |
+| [`2026-12-10-cleanup-writer-settlement.md`](2026-12-10-cleanup-writer-settlement.md) | Defer Build admission until owned cleanup writers settle. | You are changing writer sequencing, cancellation, or descendant settlement. |
 
 ## Naming
 

@@ -1,6 +1,6 @@
 # Auto Agent Orchestration
 
-Status: Accepted
+Status: Superseded for claim scope by [per-admission Auto cleanup](2026-12-10-per-admission-auto-cleanup.md).
 
 ## Context
 

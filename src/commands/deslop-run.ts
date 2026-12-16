@@ -4,6 +4,7 @@ import type {
   DeslopCommand,
   PassReason,
 } from "../deslop-progress-rpc.js";
+import { CleanupWriters } from "./cleanup-writers.js";
 import { CleanupScopeError } from "./deslop-mode.js";
 import {
   type CleanupPassDefinition,
@@ -13,28 +14,39 @@ import {
 } from "./deslop.js";
 import {
   awaitCleanupDelegates,
-  awaitCleanupResult,
   type CleanupIdle,
   type CleanupResult,
   type CommandInvocation,
   type CommandSession,
+  readCleanupResult,
+  ResultWatch,
   type SessionID,
   submitCommandPrompt,
 } from "./session.js";
 
 type CleanupSession = Pick<
   CommandSession,
-  "get" | "create" | "prompt" | "wait" | "context" | "interrupt"
+  "get" | "create" | "prompt" | "wait" | "context" | "interrupt" | "list"
 >;
 type Parent = Awaited<ReturnType<CleanupSession["get"]>>;
+type PassChild = {
+  id: SessionID;
+  admission?: Awaited<ReturnType<CommandSession["prompt"]>>["id"];
+  watch: ResultWatch;
+  writers: CleanupWriters;
+  quiescent?: true;
+};
 type ActiveRun = {
   controller: AbortController;
-  childID?: SessionID;
+  signal: AbortSignal;
+  child?: PassChild;
+  retrySettlement?: () => void;
 };
 
 export type DeslopRunner = ReturnType<typeof createDeslopRunner>;
 
 export type AutoRecovery = {
+  signal: AbortSignal;
   isCurrent: () => Promise<boolean>;
   assertBuildAllowed: (signal: AbortSignal) => Promise<void>;
 };
@@ -52,6 +64,7 @@ export function createDeslopRunner(
 ) {
   const active = new Map<string, ActiveRun>();
   const snapshots = new Map<string, CleanupProgress>();
+  const lifetime = new AbortController();
   let disposed = false;
 
   async function interrupt(childID: SessionID) {
@@ -65,24 +78,56 @@ export function createDeslopRunner(
     }
   }
 
-  async function interruptOwned(run: ActiveRun) {
-    const { childID } = run;
-    delete run.childID;
-    if (childID) await interrupt(childID);
+  async function interruptOwned(child: PassChild) {
+    if (child.quiescent) return;
+    if (child.admission) {
+      try {
+        const history = await session.context(
+          { sessionID: child.id },
+          { signal: AbortSignal.timeout(5_000) },
+        );
+        const latest = history.findLast((message) => message.type === "user");
+        if (latest && latest.id !== child.admission) return;
+      } catch {
+        // A read error does not transfer ownership or confirm settlement.
+      }
+    }
+    await interrupt(child.id);
   }
 
   return {
     getProgress: (sessionID: string) => snapshots.get(sessionID) ?? null,
-    async onIdle(event: CleanupIdle) {
-      const run = [...active.values()].find(
-        ({ childID }) => childID === event.sessionID,
-      );
+    writerStatus(sessionID: SessionID, recheck = false) {
+      const run = active.get(sessionID);
       if (!run) return;
-      const { signal } = run.controller;
-      try {
-        await awaitCleanupDelegates(session, event, signal);
-      } catch (error) {
-        if (!signal.aborted) throw error;
+      if (run.retrySettlement) {
+        if (recheck) run.retrySettlement();
+        return "Cleanup writer settlement could not be confirmed.";
+      }
+      return "Cleanup is still running or settling.";
+    },
+    onExecution(sessionID: SessionID, started: boolean) {
+      const child = [...active.values()].find(
+        ({ child }) => child?.id === sessionID,
+      )?.child;
+      if (!child) return;
+      // A late wake invalidates the previous writer wait. A terminal event is
+      // a cue to read persisted evidence, not proof of the marker or settlement.
+      if (started) delete child.quiescent;
+      child.watch.notify();
+    },
+    async onIdle(event: CleanupIdle) {
+      for (const run of active.values()) {
+        const { child, signal } = run;
+        if (!child?.writers.observe(event)) continue;
+        child.watch.notify();
+        run.retrySettlement?.();
+        try {
+          await awaitCleanupDelegates(session, event, signal);
+        } catch (error) {
+          if (!signal.aborted) throw error;
+        }
+        return;
       }
     },
     async dispose() {
@@ -90,8 +135,11 @@ export function createDeslopRunner(
       snapshots.clear();
       const runs = [...active.values()];
       active.clear();
+      lifetime.abort();
       for (const run of runs) run.controller.abort();
-      await Promise.all(runs.map(interruptOwned));
+      await Promise.all(
+        runs.flatMap(({ child }) => (child ? [interruptOwned(child)] : [])),
+      );
     },
     async execute(
       invocation: CommandInvocation,
@@ -108,9 +156,12 @@ export function createDeslopRunner(
       if (active.has(sessionID)) {
         throw new Error("A bundled deslop is already active in this session.");
       }
-      const run: ActiveRun = { controller: new AbortController() };
+      const controller = new AbortController();
+      const signal = recovery
+        ? AbortSignal.any([controller.signal, recovery.signal])
+        : controller.signal;
+      const run: ActiveRun = { controller, signal };
       active.set(sessionID, run);
-      const { signal } = run.controller;
       let snapshot: CleanupProgress = {
         sessionID,
         command,
@@ -125,13 +176,14 @@ export function createDeslopRunner(
       };
 
       function publish(next: CleanupProgress) {
+        if (active.get(sessionID) !== run) return;
         snapshot = next;
-        if (signal.aborted) return;
         snapshots.set(sessionID, next);
         // The snapshot is authoritative even when nobody receives this event.
         void Promise.resolve()
           .then(() => {
-            if (!disposed) return onProgress(sessionID);
+            if (!disposed && snapshots.get(sessionID) === next)
+              return onProgress(sessionID);
           })
           .catch(() => undefined);
       }
@@ -162,12 +214,17 @@ export function createDeslopRunner(
         if (!current) throw new StaleAutoTurn();
       }
 
+      function close() {
+        if (active.get(sessionID) === run) active.delete(sessionID);
+        run.controller.abort();
+      }
+
       async function admit(
         parent: Parent,
         pass: CleanupPassDefinition,
         mode: CleanupMode,
         repair?: { failedChildID: SessionID; report: string },
-      ) {
+      ): Promise<PassChild> {
         signal.throwIfAborted();
         const child = await session.create({
           parentID: parent.id,
@@ -193,48 +250,130 @@ export function createDeslopRunner(
           throw new Error("The cleanup child already has an execution.");
         }
         if (recovery) await assertCurrent(recovery);
-        run.childID = child.id;
+        const owned: PassChild = {
+          id: child.id,
+          watch: new ResultWatch(),
+          writers: new CleanupWriters(child.id),
+        };
+        run.child = owned;
+        const brief = repair
+          ? cleanupRepairPrompt(pass, repair.failedChildID, repair.report)
+          : `${pass.template(mode)}\n\n${DESLOP_RESULT_INSTRUCTION}`;
+        // Wait for this RPC even on cancellation. Otherwise a delayed prompt
+        // could reach admission after the stop-and-wait sequence.
+        const admission = await submitCommandPrompt(
+          session,
+          { ...invocation, sessionID: child.id },
+          `${brief}\n\n${pass.modeLinePrefix}${mode}`,
+        );
+        owned.admission = admission.id;
+        if (disposed) await interruptOwned(owned);
+        signal.throwIfAborted();
+        return owned;
+      }
+
+      async function waitForWriters(child: PassChild, stopping: AbortSignal) {
+        const watching = AbortSignal.any([lifetime.signal, stopping]);
+        while (!watching.aborted) {
+          const revision = child.writers.revision;
+          try {
+            if (await child.writers.wait(session, watching)) return;
+          } catch (error) {
+            watching.throwIfAborted();
+            if (stopping !== lifetime.signal) throw error;
+          }
+          if (revision !== child.writers.revision) continue;
+          // A failed observation is not permission to overlap writers. Recheck
+          // on owned idle or before the next attempted handoff.
+          const retry = Promise.withResolvers<void>();
+          const wake = () => retry.resolve();
+          run.retrySettlement = wake;
+          watching.addEventListener("abort", wake, { once: true });
+          try {
+            if (!watching.aborted) await retry.promise;
+          } finally {
+            watching.removeEventListener("abort", wake);
+            delete run.retrySettlement;
+          }
+        }
+        watching.throwIfAborted();
+      }
+
+      async function stopAndSettle(
+        failure: PassReason,
+      ): Promise<CleanupResult> {
+        const child = run.child;
+        if (!child || disposed)
+          return {
+            status: "failed",
+            reason: signal.aborted ? "cleanup_blocked" : failure,
+          };
+        // Interrupt only the pass we admitted. Its delegates may finish and
+        // wake it again; the barrier remains until those executions drain.
+        if (!child.quiescent) await interruptOwned(child);
         try {
-          const admission = await submitCommandPrompt(
-            session,
-            { ...invocation, sessionID: child.id },
-            repair
-              ? cleanupRepairPrompt(pass, repair.failedChildID, repair.report)
-              : `${pass.template(mode)}\n\n${DESLOP_RESULT_INSTRUCTION}\n\n${pass.modeLinePrefix}${mode}`,
-          );
-          signal.throwIfAborted();
-          return { childID: child.id, admissionID: admission.id };
-        } finally {
-          // Unload can interrupt before an in-flight prompt reaches admission.
-          if (signal.aborted) await interrupt(child.id);
+          const result = await reconcileSettledPass(child, lifetime.signal);
+          if (result?.status === "cancelled") return result;
+        } catch (error) {
+          if (!disposed) throw error;
+          return { status: "failed", reason: "result_unconfirmed" };
+        }
+        return {
+          status: "failed",
+          reason: signal.aborted ? "result_unconfirmed" : failure,
+        };
+      }
+
+      async function reconcileSettledPass(
+        child: PassChild,
+        stopping: AbortSignal,
+      ) {
+        while (true) {
+          if (!child.quiescent) {
+            await waitForWriters(child, stopping);
+            child.quiescent = true;
+          }
+          const { admission } = child;
+          const result = admission
+            ? await child.watch
+                .reconcile(
+                  async (reading) =>
+                    child.quiescent
+                      ? readCleanupResult(
+                          session,
+                          child.id,
+                          admission,
+                          !!recovery,
+                          reading,
+                        )
+                      : (false as const),
+                  stopping,
+                  recovery ? 2_000 : 5_000,
+                )
+                .catch((error: unknown) => {
+                  if (stopping !== lifetime.signal) throw error;
+                  // Writer settlement was already checked; the result read failed.
+                  return undefined;
+                })
+            : undefined;
+          if (!child.quiescent || result === false) continue;
+          stopping.throwIfAborted();
+          if (active.get(sessionID) !== run || run.child !== child)
+            throw new StaleAutoTurn();
+          delete run.child;
+          return result;
         }
       }
 
-      type Admission = Awaited<ReturnType<typeof admit>>;
-
-      async function settle({
-        childID,
-        admissionID,
-      }: Admission): Promise<CleanupResult> {
-        const result = await awaitCleanupResult(
-          session,
-          childID,
-          signal,
-          recovery ? admissionID : undefined,
-        );
-        signal.throwIfAborted();
-        if (result) {
-          delete run.childID;
-          return result;
-        }
-        await interruptOwned(run);
-        return { status: "failed", reason: "result_unconfirmed" };
+      async function settle(child: PassChild): Promise<CleanupResult> {
+        const result = await reconcileSettledPass(child, signal);
+        return result ?? { status: "failed", reason: "result_unconfirmed" };
       }
 
       async function continueRun(
         parent: Parent,
         mode: CleanupMode,
-        firstChild: Admission,
+        firstChild: PassChild,
       ) {
         let currentIndex = 0;
         let failure: PassReason = "execution_failed";
@@ -256,7 +395,7 @@ export function createDeslopRunner(
               }
               failure = "admission_failed";
               const repair = await admit(parent, pass, mode, {
-                failedChildID: admission.childID,
+                failedChildID: admission.id,
                 report: result.reportedFailure,
               });
               failure = "execution_failed";
@@ -267,16 +406,15 @@ export function createDeslopRunner(
             if (result.status !== "succeeded") return;
           }
         } catch (error) {
-          await interruptOwned(run);
-          updatePasses(
-            currentIndex,
-            signal.aborted || error instanceof StaleAutoTurn
-              ? { status: "cancelled", reason: "interrupted" }
-              : { status: "failed", reason: failure },
-          );
+          if (!disposed)
+            updatePasses(
+              currentIndex,
+              await stopAndSettle(
+                error instanceof StaleAutoTurn ? "cleanup_blocked" : failure,
+              ),
+            );
         } finally {
-          active.delete(sessionID);
-          run.controller.abort();
+          close();
         }
       }
 
@@ -300,7 +438,6 @@ export function createDeslopRunner(
         );
         return { completion };
       } catch (error) {
-        await interruptOwned(run);
         if (snapshot.scope.status === "resolving") {
           publish({
             ...snapshot,
@@ -316,16 +453,17 @@ export function createDeslopRunner(
               status: "skipped",
             })),
           });
-        } else {
+        } else if (!disposed) {
           updatePasses(
             0,
-            error instanceof StaleAutoTurn
-              ? { status: "cancelled", reason: "interrupted" }
-              : { status: "failed", reason: "admission_failed" },
+            await stopAndSettle(
+              error instanceof StaleAutoTurn
+                ? "cleanup_blocked"
+                : "admission_failed",
+            ),
           );
         }
-        active.delete(sessionID);
-        run.controller.abort();
+        close();
         throw error;
       }
     },

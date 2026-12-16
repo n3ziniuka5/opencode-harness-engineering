@@ -12,7 +12,7 @@ Server setup registers the bundled transforms, runtime hooks, and progress RPC w
 
 Each module under `src/agents/` owns its agent's prompt and static config. `src/agents/discovery.ts` owns the shared guidance for delegation and skill priority. `src/index.ts` owns registration, defaults, and native agent overrides; see the [agent contract](api-contracts.md#agent-contract).
 
-Auto interprets intent in its prompt. The server in `src/agents/auto-run.ts` confirms the native initial Build and claims automatic cleanup. OpenCode owns specialist sessions, native permissions and depth, questions, and report delivery.
+Auto interprets intent and sequences authorized implementation and delivery. The server owns [automatic cleanup admission](adr/2026-12-10-per-admission-auto-cleanup.md) and [writer sequencing](adr/2026-12-10-cleanup-writer-settlement.md). OpenCode owns specialist sessions, native permissions and depth, questions, and report delivery.
 
 ## Command Boundary
 
