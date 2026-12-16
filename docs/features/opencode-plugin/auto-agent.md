@@ -24,12 +24,16 @@ Auto's [routing model preference](../../../README.md#what-it-adds) follows OpenC
 
 Auto attempts the bundled [`/deslop uncommitted`](deslop-command.md) sequence at most once per parent session, for a fresh Build child given an `implement <path>` handoff. The plan can come from Draft or already exist. The scope includes pre-existing uncommitted edits and stays `uncommitted` even on a clean default branch. The sidebar reports progress and the parent receives a terminal status.
 
+To send feedback to the same workflow while the initial Build is running, steer the Auto parent (press **Enter** while it is working in the TUI). Steering preserves that Build's cleanup eligibility. Queueing a parent prompt or prompting the Build child directly supersedes the workflow for automatic cleanup. Once Auto claims cleanup, even a new parent steer supersedes the run.
+
 Cleanup starts only when the plugin confirms the child and one of these outcomes on the last line of its native report:
 
 - `Auto build result: completed`: Development and required verification are complete. After `Auto cleanup status: complete.`, Auto sends any still-requested commit, push, publish, or deploy to Build.
 - `Auto build result: verification-blocked`: Development is complete, but a missing prerequisite prevented required checks from finishing. Successful cleanup produces `Auto cleanup status: complete with verification blocked.` with a reference to the Build report. Auto summarizes passed and outstanding checks separately and leaves any requested delivery pending. Address the missing prerequisites and required checks in a user-directed follow-up.
 
 Edits stay unstaged by default. A `blocked` or `failed` Build result, or an unconfirmed outcome, does not start cleanup.
+
+Auto defers other Build handoffs while the plugin is confirming the initial Build or owns automatic cleanup. If cleanup is superseded, the gate stays active until the current cleanup child settles. When no gate is active, explicitly requested review edits can go to Build without starting another automatic cleanup, even if an earlier reply said cleanup was pending.
 
 Auto honors OpenCode's native delegation permissions, agent modes, and [configured depth](../../../README.md#configure-subagent-depth). For scaffold tasks, see [`/init-harness-engineering`](init-harness-engineering-command.md#behavior).
 
@@ -39,6 +43,6 @@ If a cleanup child settles normally and reports `Deslop result: failed` for the 
 
 Cleanup advances only after confirmed repair completion while the initiating Auto turn still applies. A superseded turn receives no completion notice for that run.
 
-An unrepaired failure, interruption, blocker, or unconfirmed result stops cleanup and leaves requested delivery pending. Review the sidebar, linked reports, and partial edits; use `/deslop uncommitted` manually if needed. Later review edits go to Build without starting another cleanup.
+An unrepaired failure, interruption, blocker, or unconfirmed result stops cleanup and leaves requested delivery pending. Review the sidebar, linked reports, and partial edits; use `/deslop uncommitted` manually if needed.
 
 Sources: [`src/agents/auto.ts`](../../../src/agents/auto.ts) and [`src/agents/auto-run.ts`](../../../src/agents/auto-run.ts).

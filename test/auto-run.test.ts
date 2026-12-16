@@ -4,6 +4,7 @@ import { setImmediate } from "node:timers/promises";
 import { Agent, Model } from "@opencode/plugin";
 import {
   invoke,
+  otherSessionID,
   sessionID,
   sessionModel,
   setupPlugin,
@@ -130,7 +131,12 @@ it("cleans up a verified Build on Sol and allows a commit handoff as soon as cle
   assert.equal(admitted.payload.text, args);
   const system = await fixture.contextSystem(child.id as typeof sessionID);
   assert.equal(system.length, 1);
+  assert.match(
+    (await fixture.contextSystem(sessionID, "auto"))[0]?.text ?? "",
+    /initial Build or confirmation/,
+  );
   assert.equal((await fixture.contextSystem(sessionID)).length, 0);
+  assert.deepEqual(await fixture.contextSystem(otherSessionID, "auto"), []);
 
   const earlyCommit = call(fixture, "Commit the changes as requested.", {
     child: child.id,
@@ -151,6 +157,14 @@ it("cleans up a verified Build on Sol and allows a commit handoff as soon as cle
   await Promise.all([pending(fixture), pending(fixture)]);
 
   const tests = await cleanupChild(fixture, 2, "/deslop-tests");
+  assert.match(
+    (await fixture.contextSystem(sessionID, "auto"))[0]?.text ?? "",
+    /Automatic cleanup is starting, running, or stopping/,
+  );
+  await assert.rejects(
+    async () => fixture.toolHooks["execute.before"]?.(earlyCommit),
+    /already has an initial Build/,
+  );
   fixture.complete(tests);
   const complexity = await cleanupChild(fixture, 3, "/deslop-complexity");
   fixture.complete(complexity, cleanupFailure);
@@ -160,10 +174,6 @@ it("cleans up a verified Build on Sol and allows a commit handoff as soon as cle
     { command: "deslop-complexity", status: "running" },
     { command: "deslop-docs", status: "pending" },
   ]);
-  await assert.rejects(
-    async () => fixture.toolHooks["execute.before"]?.(earlyCommit),
-    /already has an initial Build/,
-  );
   fixture.complete(repair);
   const docs = await cleanupChild(fixture, 5, "/deslop-docs");
   fixture.complete(docs);
@@ -171,6 +181,7 @@ it("cleans up a verified Build on Sol and allows a commit handoff as soon as cle
     (await fixture.whenSynthetic).text,
     /^Auto cleanup status: complete\./,
   );
+  assert.deepEqual(await fixture.contextSystem(sessionID, "auto"), []);
   assert.deepEqual(fixture.parent.model, astra);
   const buildPermission = {
     sessionID,
@@ -214,6 +225,72 @@ it("cleans up a verified Build on Sol and allows a commit handoff as soon as cle
     })),
   );
 });
+
+it(
+  "cleans up once after the parent is steered during the initial Build",
+  { timeout: 2_000 },
+  async (t) => {
+    const delayedText = "Also check the single-item case.";
+    const steerSeen = Promise.withResolvers<void>();
+    const deliverSteer = Promise.withResolvers<void>();
+    const fixture = await setupPlugin({
+      parentAgent: "auto",
+      async beforePromptAdmission({ text }) {
+        if (text !== delayedText) return;
+        steerSeen.resolve();
+        await deliverSteer.promise;
+      },
+    });
+    t.after(fixture.dispose);
+    t.after(() => deliverSteer.resolve());
+    const { child } = await initialBuild(fixture);
+    await fixture.session.prompt({
+      sessionID,
+      text: "For the same implementation, include the empty-input case.",
+      delivery: "steer",
+    });
+    await fixture.onIdle({
+      sessionID,
+      background: [
+        {
+          kind: "subagent",
+          sessionID,
+          childSessionID: child.id as typeof sessionID,
+          agent: "build",
+          description: "Implement fixture plan",
+        },
+      ],
+    });
+    assert.equal(await fixture.snapshot(), null);
+
+    const delayedSteer = fixture.session.prompt({
+      sessionID,
+      text: delayedText,
+      delivery: "steer",
+    });
+    await steerSeen.promise;
+    completeBuild(fixture, child.id);
+    await Promise.all([pending(fixture), pending(fixture)]);
+    const tests = await cleanupChild(fixture, 3, "/deslop-tests");
+    deliverSteer.resolve();
+    await delayedSteer;
+    fixture.complete(tests);
+    const complexity = await cleanupChild(fixture, 5, "/deslop-complexity");
+    fixture.complete(complexity);
+    const docs = await cleanupChild(fixture, 6, "/deslop-docs");
+    fixture.complete(docs);
+    assert.match(
+      (await fixture.whenSynthetic).text,
+      /^Auto cleanup status: complete\./,
+    );
+    await pending(fixture);
+    assert.equal(fixture.synthetic.length, 1);
+    assert.equal(
+      fixture.calls.filter(({ type }) => type === "create").length,
+      4,
+    );
+  },
+);
 
 it("correlates admitted children and leaves unrelated tool calls and scaffold handoffs alone", async (t) => {
   const fixture = await setupPlugin({ parentAgent: "auto" });
@@ -399,7 +476,22 @@ it("does not advance or report success after the Auto turn is superseded during 
   fixture.complete(tests, cleanupFailure);
   const repair = await cleanupChild(fixture, 3, "Repair /deslop-tests");
 
-  await fixture.session.prompt({ sessionID, text: "Pause the workflow." });
+  await fixture.session.prompt({
+    sessionID,
+    text: "Adjust the implementation after this repair settles.",
+    delivery: "steer",
+  });
+  assert.match(
+    (await fixture.contextSystem(sessionID, "auto"))[0]?.text ?? "",
+    /Automatic cleanup is starting, running, or stopping/,
+  );
+  const prematureReview = call(fixture, "Apply the requested review edit.", {
+    child: child.id,
+  });
+  await assert.rejects(
+    async () => fixture.toolHooks["execute.before"]?.(prematureReview),
+    /already has an initial Build/,
+  );
   const stopped = fixture.whenProgress(
     (snapshot) => snapshot?.passes[0]?.status === "cancelled",
   );
@@ -410,6 +502,21 @@ it("does not advance or report success after the Auto turn is superseded during 
     { command: "deslop-docs", status: "skipped" },
   ]);
   await setImmediate();
+  assert.deepEqual(await fixture.contextSystem(sessionID, "auto"), []);
+  await fixture.session.prompt({
+    sessionID,
+    text: "Apply the review edit now.",
+  });
+  const review = call(fixture, "Apply the requested review edit.", {
+    child: child.id,
+  });
+  await fixture.toolHooks["execute.before"]?.(review);
+  const followup = await fixture.session.prompt({
+    sessionID: child.id,
+    text: review.input.prompt,
+  });
+  assert.equal(followup.payload.text, review.input.prompt);
+  await pending(fixture);
   assert.equal(fixture.synthetic.length, 0);
   assert.equal(fixture.calls.filter(({ type }) => type === "create").length, 3);
 });
@@ -524,7 +631,7 @@ for (const scenario of [
 }
 
 for (const stop of [
-  "superseded",
+  "superseded by queued input",
   "interrupted",
   "switched",
   "reloaded",
@@ -533,8 +640,12 @@ for (const stop of [
     const fixture = await setupPlugin({ parentAgent: "auto" });
     t.after(fixture.dispose);
     const { child, admitted } = await initialBuild(fixture);
-    if (stop === "superseded")
-      await fixture.session.prompt({ sessionID, text: "Pause the workflow." });
+    if (stop === "superseded by queued input")
+      await fixture.session.prompt({
+        sessionID,
+        text: "Queue an unrelated task.",
+        delivery: "queue",
+      });
     if (stop === "interrupted")
       fixture.parentHistory.push({
         id: admitted.id as (typeof fixture.parentHistory)[number]["id"],

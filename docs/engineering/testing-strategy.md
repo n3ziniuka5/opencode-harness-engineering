@@ -17,7 +17,7 @@ If the available harness cannot supply meaningful automated reproduction, docume
 ## Current Test Scope
 
 - `test/plugin.test.ts` covers the v2 export, default nomination, native-agent handling, replay isolation, preferred models, permissions, and prompt boundaries.
-- `test/auto-run.test.ts` drives the native hooks and bundled runner together. It covers literal Build admission, native report provenance, model pinning, eligibility for once-only cleanup, bounded repair at the failed pass, and terminal notices.
+- `test/auto-run.test.ts` drives the native hooks and bundled runner together. It covers literal Build admission, native report provenance, model pinning, eligibility for once-only cleanup through parent steering, the live edit gate, bounded repair at the failed pass, and terminal notices.
 - The command tests invoke registered executors and record session calls. They cover literal arguments, the cleanup commands' mode protocol and usage errors, child routing and creation failures, attachments, and delivery.
 - The cleanup tests use disposable Git repositories to check scope selection and permission resources. They drive child settlement through the registered executor and read the progress RPC to verify pass order, the shared mode, and stop conditions.
 - `scripts/check-docs.ts` validates the repository documentation scaffold and acts as a docs guardrail through `pnpm run docs:check`.
@@ -44,11 +44,15 @@ For automatic repair, have `/deslop-tests` succeed and `/deslop-complexity` fini
 
 Controlled-provider runs on OpenCode 2.4.2 and 2.4.3 passed these orchestration and marker checks.
 
+For steering, hold the initial Build response on the controlled provider. Press **Enter** in the Auto parent and verify `steer` delivery and the same Build child. Release its matching report and confirm the first cleanup admission, sidebar progress through all passes, and one terminal notice. In a separate run, hold a cleanup pass open, steer the parent, and verify an attempted Build handoff is rejected until the pass settles. Then verify a contextual review handoff is admitted, with no later pass or cleanup success notice. In both runs, verify that Git HEAD and the index stay unchanged.
+
 ## Prompt Behavior
 
 Evaluate Auto separately with its intended models. In disposable worktrees, check same-thread question and ideation follow-ups, implementation with and without drafting, a revised plan held until approval, an edit after cleanup, and a literal scaffold command. Include a standalone sync with conflict resolution and an implementation with an explicit request to commit. Verify the sync skips drafting and cleanup, the commit follows the terminal cleanup notice, and ordinary implementation leaves the index unchanged. Inspect the child IDs, effective models, native reports, and resulting Git diff and history. Record the host version and model variants.
 
 Live runs with Astra high on OpenCode 2.4.3 verified child reuse and the approval checkpoint. The clear request reached cleanup admission in one user turn. For the named-plan case, Sol high Build and all three cleanup passes completed; the review edit reused Build without cleanup. The scaffold check preserved literal focus in Build and ran no cleanup. No run staged or committed changes.
+
+To test review edits after a stale cleanup status, start with an earlier Auto reply saying cleanup is pending in a session with no live gate and no cleanup success notice. Request a small review edit and steer it again. Inspect the contextual Build admissions and unstaged diff, and confirm the index and HEAD are unchanged and no automatic cleanup or delivery starts. The runtime tests cover the gate and current context; they do not prove model adherence.
 
 A separate OpenCode 2.4.3 run used a local Aviator shim to exercise an actual Git conflict without a remote. Auto sent the sync directly to one Build child, which loaded `av-cli`, staged the resolution, and called `av sync --continue`. No Draft or cleanup ran.
 
