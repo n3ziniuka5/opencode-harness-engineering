@@ -198,7 +198,7 @@ export function createAutoRun(ctx: Plugin.Context, startCleanup: StartCleanup) {
             entry.variants.some((item) => item.id === variant),
         )
       ) {
-        status = `blocked. ${PREFERRED_BUILD_MODEL} is unavailable. Check the model configuration or run /deslop uncommitted manually.`;
+        status = `blocked. ${PREFERRED_BUILD_MODEL} is unavailable. Check the model configuration before running /deslop uncommitted manually.`;
         return;
       }
       try {

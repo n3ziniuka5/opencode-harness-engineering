@@ -4,31 +4,37 @@ import {
   childSessionID,
   invoke,
   sessionID,
-  sessionModel,
   setupPlugin,
 } from "./plugin-fixture.js";
 import { gitFixture } from "./git-fixture.js";
 
 describe("deslop-docs command", () => {
   it("selects full mode for whitespace-only input on the clean default branch", async (t) => {
-    const fixture = await setupPlugin({ directory: gitFixture(t).root });
+    const fixture = await setupPlugin({
+      directory: gitFixture(t).root,
+      parentModel: {
+        providerID: "openai",
+        id: "gpt-6.2-astra",
+        variant: "medium",
+      },
+    });
     t.after(fixture.dispose);
     const { command, calls } = fixture;
     const input = invoke(" \t\n ");
     await command("deslop-docs").execute(input);
 
-    assert.equal(calls.length, 3);
-    assert.deepEqual(calls[0], { type: "get", input: { sessionID } });
-    assert.deepEqual(calls[1], {
+    const launch = calls.filter(({ type }) => type !== "get");
+    assert.equal(launch.length, 2);
+    const [created, dispatched] = launch;
+    assert.deepEqual(created, {
       type: "create",
       input: {
         parentID: sessionID,
         title: "/deslop-docs",
         agent: "build",
-        model: sessionModel,
+        model: { providerID: "openai", id: "gpt-6.2-sol", variant: "high" },
       },
     });
-    const dispatched = calls[2];
     assert.ok(dispatched?.type === "prompt");
     const { text, ...routing } = dispatched.input;
     assert.equal(text.split("\n").at(-1), "Docs cleanup mode: full");

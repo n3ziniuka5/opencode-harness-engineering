@@ -4,28 +4,33 @@ import {
   childSessionID,
   invoke,
   sessionID,
-  sessionModel,
   setupPlugin,
 } from "./plugin-fixture.js";
 
 describe("deslop-tests command", () => {
   it("dispatches a normalized branch mode and attachments to a build child", async (t) => {
-    const fixture = await setupPlugin();
+    const fixture = await setupPlugin({
+      parentModel: {
+        providerID: "openai",
+        id: "gpt-6.2-astra",
+        variant: "medium",
+      },
+    });
     t.after(fixture.dispose);
     const { command, calls } = fixture;
     const input = invoke(" \tbranch \n", "steer");
     await command("deslop-tests").execute(input);
 
-    assert.equal(calls.length, 3);
-    const [parent, created, dispatched] = calls;
-    assert.deepEqual(parent, { type: "get", input: { sessionID } });
+    const launch = calls.filter(({ type }) => type !== "get");
+    assert.equal(launch.length, 2);
+    const [created, dispatched] = launch;
     assert.deepEqual(created, {
       type: "create",
       input: {
         parentID: sessionID,
         title: "/deslop-tests",
         agent: "build",
-        model: sessionModel,
+        model: { providerID: "openai", id: "gpt-6.2-sol", variant: "high" },
       },
     });
     assert.ok(dispatched?.type === "prompt");
