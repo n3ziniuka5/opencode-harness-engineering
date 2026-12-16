@@ -1,15 +1,17 @@
 export type DiscoverySectionOptions = {
   outputNoun: string;
   outputAction: string;
+  procedureScope?: string;
   readOnlyShell?: boolean;
 };
 
 export function discoverySection({
   outputNoun,
   outputAction,
+  procedureScope,
   readOnlyShell = false,
 }: DiscoverySectionOptions) {
-  return `# Discovery
+  return `# Discovery${procedureScope ? `\n\n${procedureScope}\n` : ""}
 - Inspect enough repository context to make the ${outputNoun} concrete and repo-specific.${
     readOnlyShell
       ? "\n- Use the shell only for read-only retrieval when dedicated tools are insufficient. Do not use it to change files or other state during discovery."

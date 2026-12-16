@@ -35,7 +35,7 @@ Auto honors OpenCode's native delegation permissions, agent modes, and [configur
 
 ### Recover from a cleanup failure
 
-If a cleanup child settles normally and reports `Deslop result: failed` for the plugin's admitted prompt, Auto can start one linked `Repair /<pass>` child for that pass, subject to Build delegation permissions. Build isolates the regression and reruns the required checks. The sidebar keeps that pass running and preserves earlier successes.
+If a cleanup child settles normally and reports `Deslop result: failed` for the plugin's admitted prompt, Auto can start one linked `Repair /<pass>` child for that pass, subject to Build delegation permissions. Build uses the failed check and reported edit anchors to isolate the regression, then reruns the required checks. It blocks without edits if Build cannot distinguish the offending changes from pre-existing work or earlier passes. The sidebar keeps that pass running and preserves earlier successes.
 
 Cleanup advances only after confirmed repair completion while the initiating Auto turn still applies. A superseded turn receives no completion notice for that run.
 

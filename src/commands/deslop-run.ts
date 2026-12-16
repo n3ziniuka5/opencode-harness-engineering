@@ -200,7 +200,7 @@ export function createDeslopRunner(
             { ...invocation, sessionID: child.id },
             repair
               ? cleanupRepairPrompt(pass, repair.failedChildID, repair.report)
-              : `${pass.template}\n\n${DESLOP_RESULT_INSTRUCTION}\n\n${pass.modeLinePrefix}${mode}`,
+              : `${pass.template(mode)}\n\n${DESLOP_RESULT_INSTRUCTION}\n\n${pass.modeLinePrefix}${mode}`,
           );
           signal.throwIfAborted();
           return { childID: child.id, admissionID: admission.id };
